@@ -317,6 +317,10 @@
           {
             "type": "object",
             "properties": {
+              "you": {
+                "type": "integer",
+                "description": "The caller's own user id"
+              },
               "members": {
                 "type": "array",
                 "items": {

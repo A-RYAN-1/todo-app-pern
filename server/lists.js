@@ -127,6 +127,7 @@ function listsRouter({ pool, authenticate, fail, serverError }) {
       res.json({
         ...list.rows[0],
         role: access.role,
+        you: req.user.id,
         members: members.rows.map(({ sort, ...member }) => member), // eslint-disable-line no-unused-vars
         todos: todos.rows,
       });

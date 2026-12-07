@@ -1,4 +1,14 @@
-import { SMART_LISTS, categoryView, countIn, friendlyDate, inView, viewTitle } from "./lists";
+import {
+  SMART_LISTS,
+  canEdit,
+  categoryView,
+  countIn,
+  friendlyDate,
+  inView,
+  sharedIdOf,
+  sharedView,
+  viewTitle,
+} from "./lists";
 
 const TODAY = "2026-12-07";
 const t = (due_date, extra = {}) => ({ due_date, completed: false, category: "Work", ...extra });
@@ -47,4 +57,20 @@ test("friendly dates name today, tomorrow and yesterday across a month end", () 
   expect(friendlyDate("2026-12-01", "2026-11-30")).toBe("Tomorrow");
   expect(friendlyDate("2026-11-12", TODAY)).toBe("12 Nov");
   expect(friendlyDate(null, TODAY)).toBe("");
+});
+
+test("a shared list is its own view: the id round-trips and no other view is mistaken for one", () => {
+  expect(sharedView(12)).toBe("list:12");
+  expect(sharedIdOf("list:12")).toBe(12);
+  for (const other of ["all", "today", "cat:list:3", "list:", "list:abc", "list:1x"]) {
+    expect(sharedIdOf(other)).toBeNull();
+  }
+  expect(inView(t("2026-12-07"), "list:12", TODAY)).toBe(false);
+});
+
+test("owners and editors can edit a shared list, viewers cannot", () => {
+  expect(canEdit("owner")).toBe(true);
+  expect(canEdit("editor")).toBe(true);
+  expect(canEdit("viewer")).toBe(false);
+  expect(canEdit(undefined)).toBe(false);
 });
