@@ -37,11 +37,11 @@
 
 <p align="center">
   <a href="https://todo-app-pern-gamma.vercel.app">
-    <img src="docs/images/list.png" width="90%" alt="The todo list: add form, search and filters, and tasks with due dates, priority and category tags">
+    <img src="docs/images/list.png" width="90%" alt="The todo list on desktop: a sidebar of smart lists and categories with counts, a reminders banner, the add form and task cards with due, priority and category chips">
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-11-23 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks and your own order</sub></p>
+<p align="center"><sub>Last updated: 2026-12-07 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks and your own order</sub></p>
 
 ---
 
@@ -87,29 +87,25 @@ Things to try in the first two minutes:
 <table>
   <tr>
     <td width="50%"><img src="docs/images/login.png" alt="The login and register page"><p align="center"><sub>Login and register, with the server's message on a failure (<a href="#api-reference">API reference</a>)</sub></p></td>
-    <td width="50%"><img src="docs/images/filtered.png" alt="The list filtered to high priority tasks matching the search text"><p align="center"><sub>Search and priority filter (<a href="#features">features</a>)</sub></p></td>
+    <td width="50%"><img src="docs/images/filtered.png" alt="The list filtered by the search text report, with the sidebar and counts unchanged"><p align="center"><sub>Search and priority filter (<a href="#features">features</a>)</sub></p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/edit.png" alt="A task open for editing inline, with description, date, priority, repeat and category fields"><p align="center"><sub>Inline editing, with the Repeat choice (<a href="#how-it-works">how it works</a>)</sub></p></td>
+    <td width="50%"><img src="docs/images/edit.png" alt="The edit sheet over the list, with description, date, priority, repeat and category fields"><p align="center"><sub>Edit sheet, with the Repeat choice (<a href="#how-it-works">how it works</a>)</sub></p></td>
     <td width="50%"><img src="docs/images/list.png" alt="The full list with one task ticked off"><p align="center"><sub>A completed task struck through (<a href="#engineering-quality">tests</a>)</sub></p></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/repeat-reminders.png" alt="The Reminders panel listing overdue tasks above the add form, where a due date and a Weekly repeat are chosen"><p align="center"><sub>Reminders on top; the add form with a due date and a weekly repeat chosen (<a href="#features">features</a>)</sub></p></td>
-  </tr>
-  <tr>
     <td colspan="2"><img src="docs/images/fill-form.png" alt="The add form after typing one sentence and pressing Fill form: description, due date, priority and category are filled in, with a note that the AI helper filled them and that nothing is saved until Add"><p align="center"><sub>Fill form: one sentence fills the fields, nothing is saved until Add (<a href="#features">features</a>, <a href="server/eval/README.md">evaluation</a>)</sub></p></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/subtasks-and-order.png" alt="The list with six todos: one has three subtasks, one ticked, a 1/3 subtasks badge and an Add field; the others show a small Add a subtask link; every card has up and down buttons"><p align="center"><sub>Subtasks with a progress badge, an Add a subtask link on each todo, and buttons (or drag and drop) to put the todos in your own order (<a href="#features">features</a>)</sub></p></td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/api-docs.png" alt="Swagger UI at /docs listing the API routes grouped as Auth, Todos and Data, with an Authorize button for the token"><p align="center"><sub>Swagger UI at <code>/docs</code>, built from <code>/openapi.json</code> (<a href="#api-reference">API reference</a>)</sub></p></td>
   </tr>
 </table>
 
-<sub>Screenshots taken from the live site with the demo account: the list, filter and edit screens on 2026-11-23, Fill form on 2026-11-09, the others on 2026-10-17. The API docs screenshot is from a local server on 2026-11-16, and the subtasks screenshot from the live site with the demo account on 2026-11-23.</sub>
+<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet.</sub>
 
 ## Features
+
+- **A new layout (2026-12-07)**: a top bar with search and account menu, a sidebar of smart lists (All, Today, Upcoming, Overdue, Completed) and your categories with counts, a bottom bar on phones, light and dark themes, an edit sheet, and empty and error states. A reload keeps you signed in. Import, export and log out are in the account menu.
 
 - **Accounts**: register and log in; passwords are hashed with bcrypt; a login is a signed token that expires (7 days by default).
 - **Private lists**: every query is scoped to the logged-in user; another user's todo id returns 404, not their data.
@@ -361,7 +357,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): Render's free service s
 - The order is last write wins: two tabs that reorder at the same time end with whichever request arrived last.
 - Subtasks and ordering were checked on the live site with the demo account on 2026-11-23 (add, tick, 1/3 badge, move up, drag, order kept after a new login); the test data was removed afterwards. Not checked: a phone, a slow connection, or two people using one account.
 - Categories cannot be renamed or deleted in one step; a category disappears from the list when no task uses it, and renaming means editing each task.
-- Lighthouse was run on the login page only; the logged-in screens are not audited.
+- Lighthouse was run on the login page only. axe on the logged-in list at 390 and 1440 px found 0 violations on 2026-12-07; the dark theme and the edit sheet were checked in a mocked-API run, not on the live site. Swipe actions and touch drag are not built or checked.
 - Fill from one sentence: on a fixed set of 85 hand-labelled sentences (today fixed to Monday 2026-11-09), the model with prompt `nl-task-v2` got description, due date and priority all right in 94.1% of them, and the rule parser 95.3%; the rule parser was written with those sentences in view, so that tie flatters it. On 25 differently worded sentences written afterwards and run once without tuning, the model got 84% and the rules 68% (a small sample). The prompt was tuned on 64 of the 85; the other 21 were held back (model 100%, but the prompt moved little between versions). Category is reported apart (model 63.5%, rules 80%) because the labels are partly a matter of taste. "next friday" on a Monday means the Friday of the same week by this project's rule. Measured 2026-11-09 on `gemini-3.5-flash-lite`; the quota is in memory, so it resets when the API restarts.
 
 **Planned**
