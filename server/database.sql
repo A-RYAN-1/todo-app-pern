@@ -30,3 +30,21 @@ UPDATE todo SET position = ranked.n
   FROM (SELECT todo_id, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY due_date ASC NULLS LAST, todo_id ASC) AS n
           FROM todo WHERE position IS NULL AND parent_id IS NULL) ranked
  WHERE todo.todo_id = ranked.todo_id;
+
+-- Added with shared lists. Safe to run again.
+-- A todo with list_id set belongs to that list (user_id is who created it); list_id NULL is a personal todo.
+-- The owner is todo_list.owner_id; everyone else with access has a row in todo_list_member.
+CREATE TABLE IF NOT EXISTS todo_list (
+    list_id SERIAL PRIMARY KEY,
+    owner_id INTEGER NOT NULL REFERENCES users(user_id),
+    name VARCHAR(50) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS todo_list_member (
+    list_id INTEGER NOT NULL REFERENCES todo_list(list_id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(user_id),
+    role VARCHAR(6) NOT NULL CHECK (role IN ('viewer', 'editor')),
+    PRIMARY KEY (list_id, user_id)
+);
+ALTER TABLE todo ADD COLUMN IF NOT EXISTS list_id INTEGER REFERENCES todo_list(list_id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS todo_list_idx ON todo (list_id);
