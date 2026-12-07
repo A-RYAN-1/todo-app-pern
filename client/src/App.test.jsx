@@ -16,6 +16,7 @@ const TODO = {
 
 beforeEach(() => {
   localStorage.clear();
+  delete document.documentElement.dataset.theme;
   globalThis.fetch = vi.fn();
 });
 
@@ -69,16 +70,67 @@ test("an expired token (401) sends the user back to the login form", async () =>
   expect(screen.getByRole("button", { name: "Login" })).toBeInTheDocument();
 });
 
-test("the category list shows the user's own categories", async () => {
-  globalThis.fetch
-    .mockReturnValueOnce(json({ token: "tok" }))
-    .mockReturnValue(json([{ ...TODO, category: "Gym" }]));
+test("the sidebar lists the user's own categories and filters by one", async () => {
+  globalThis.fetch.mockReturnValueOnce(json({ token: "tok" })).mockReturnValue(
+    json([
+      { ...TODO, category: "Gym" },
+      { ...TODO, todo_id: 2, description: "pay rent", category: "Home" },
+    ])
+  );
   await logIn();
   await screen.findByText("write tests");
-  const filter = screen.getByLabelText("Filter by category");
-  expect(within(filter).getByRole("option", { name: "Gym" })).toBeInTheDocument();
-  const form = screen.getAllByLabelText("Category")[0];
+  const lists = screen.getByRole("navigation", { name: "Lists" });
+  await userEvent.click(within(lists).getByRole("button", { name: /Gym/ }));
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Gym");
+  expect(screen.getByText("write tests")).toBeInTheDocument();
+  expect(screen.queryByText("pay rent")).not.toBeInTheDocument();
+  const form = screen.getByLabelText("Category");
   expect(within(form).getByRole("option", { name: "Gym" })).toBeInTheDocument();
+});
+
+test("a list with no matching tasks shows an empty state, not a blank page", async () => {
+  globalThis.fetch.mockReturnValueOnce(json({ token: "tok" })).mockReturnValue(json([]));
+  await logIn();
+  expect(await screen.findByText("No tasks yet")).toBeInTheDocument();
+});
+
+test("a reload keeps the login when the stored token is still valid", async () => {
+  localStorage.setItem("token", "tok");
+  localStorage.setItem("todo-user", "demo");
+  globalThis.fetch.mockReturnValue(json([TODO]));
+  render(<App />);
+  expect(await screen.findByText("write tests")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Login" })).not.toBeInTheDocument();
+});
+
+test("a reload with an expired token shows the login form", async () => {
+  localStorage.setItem("token", "old");
+  globalThis.fetch.mockReturnValue(json({ error: "Invalid or expired token" }, 401));
+  render(<App />);
+  expect(await screen.findByRole("button", { name: "Login" })).toBeInTheDocument();
+  expect(localStorage.getItem("token")).toBeNull();
+});
+
+test("a failed load shows an error with a retry button", async () => {
+  globalThis.fetch
+    .mockReturnValueOnce(json({ token: "tok" }))
+    .mockReturnValue(json({ error: "Database is down" }, 500));
+  await logIn();
+  expect(await screen.findByText("Database is down")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+test("the account sheet offers theme, export, import and logout", async () => {
+  globalThis.fetch.mockReturnValueOnce(json({ token: "tok" })).mockReturnValue(json([TODO]));
+  await logIn();
+  await screen.findByText("write tests");
+  await userEvent.click(screen.getByRole("button", { name: "Account: demo" }));
+  const sheet = screen.getByRole("dialog", { name: "Account" });
+  expect(within(sheet).getByRole("button", { name: "Dark" })).toBeInTheDocument();
+  await userEvent.click(within(sheet).getByRole("button", { name: "Dark" }));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  await userEvent.click(within(sheet).getByRole("button", { name: "Logout" }));
+  expect(screen.getByRole("button", { name: "Login" })).toBeInTheDocument();
 });
 
 test("a new category typed in the add form is sent with the task", async () => {

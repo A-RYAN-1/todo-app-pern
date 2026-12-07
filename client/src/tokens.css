@@ -1,0 +1,30 @@
+/* Design tokens: the only place raw colour values live. Channels are space-separated so Tailwind can add alpha. */
+:root {
+  --bg: 247 247 245;
+  --surface: 255 255 255;
+  --sunken: 240 240 236;
+  --line: 222 222 215;
+  --ink: 28 28 26;
+  --muted: 92 92 86;
+  --accent: 15 118 110;
+  --accent-ink: 255 255 255;
+  --danger: 185 28 28;
+  --warn: 180 83 9;
+  --ok: 21 128 61;
+  --info: 29 78 216;
+}
+
+:root[data-theme="dark"] {
+  --bg: 18 18 17;
+  --surface: 28 28 26;
+  --sunken: 38 38 35;
+  --line: 58 58 54;
+  --ink: 240 240 236;
+  --muted: 170 170 162;
+  --accent: 45 212 191;
+  --accent-ink: 8 47 43;
+  --danger: 248 113 113;
+  --warn: 251 191 36;
+  --ok: 74 222 128;
+  --info: 147 197 253;
+}
