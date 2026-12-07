@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { API_URL } from "../config";
 import { authHeader, errorMessage } from "../api";
-import Icon from "./Icon";
+import { Button, IconButton, inputClass } from "../ui";
 
 const Subtasks = ({ todo, getTodos }) => {
   const [text, setText] = useState("");
@@ -46,46 +46,43 @@ const Subtasks = ({ todo, getTodos }) => {
   };
 
   return (
-    <div className="mt-3 pl-8">
+    <div className="pb-2 pl-12 pr-2">
       {subtasks.length > 0 && (
-        <ul className="space-y-2 mb-3">
+        <ul className="mb-1">
           {subtasks.map((subtask) => (
-            <li key={subtask.todo_id} className="flex items-center gap-3">
-              <input
-                type="checkbox"
-                checked={subtask.completed}
-                onChange={() => toggle(subtask)}
-                aria-label={`Mark ${subtask.description} as done`}
-                className="w-4 h-4"
-              />
+            <li key={subtask.todo_id} className="flex items-center gap-1">
+              <span className="grid h-11 w-9 place-items-center">
+                <input
+                  type="checkbox"
+                  checked={subtask.completed}
+                  onChange={() => toggle(subtask)}
+                  aria-label={`Mark ${subtask.description} as done`}
+                  className="check"
+                />
+              </span>
               <span
-                className={`flex-1 text-sm ${
-                  subtask.completed ? "line-through text-gray-400" : "text-gray-200"
-                }`}
+                className={`flex-1 text-sm ${subtask.completed ? "text-muted line-through" : ""}`}
               >
                 {subtask.description}
               </span>
-              <button
-                type="button"
-                className="text-gray-300 hover:text-red-400 p-1"
+              <IconButton
+                icon="close"
+                label={`Delete subtask ${subtask.description}`}
                 onClick={() => remove(subtask)}
-                aria-label={`Delete subtask ${subtask.description}`}
-              >
-                <Icon name="close" />
-              </button>
+              />
             </li>
           ))}
         </ul>
       )}
       {subtasks.length === 0 && !adding ? (
-        <button
-          type="button"
-          className="text-sm text-gray-300 hover:text-white underline underline-offset-2"
+        <Button
+          tone="quiet"
+          className="-ml-3 text-muted"
           onClick={() => setAdding(true)}
           aria-label={`Add a subtask to ${todo.description}`}
         >
           Add a subtask
-        </button>
+        </Button>
       ) : (
         <form onSubmit={add} className="flex gap-2">
           <input
@@ -96,19 +93,15 @@ const Subtasks = ({ todo, getTodos }) => {
             placeholder="Add a subtask"
             aria-label={`Add a subtask to ${todo.description}`}
             autoFocus={subtasks.length === 0}
-            className="flex-1 p-2 text-sm rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-gray-400"
+            className={inputClass}
           />
-          <button
-            type="submit"
-            className="px-3 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
-            aria-label={`Add subtask to ${todo.description}`}
-          >
+          <Button type="submit" tone="outline" aria-label={`Add subtask to ${todo.description}`}>
             Add
-          </button>
+          </Button>
         </form>
       )}
       {error && (
-        <p role="alert" className="text-red-400 text-sm mt-2">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {error}
         </p>
       )}

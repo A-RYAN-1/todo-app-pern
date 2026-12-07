@@ -1,8 +1,9 @@
 import { API_URL } from "../config";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { authHeader, errorMessage, localDate } from "../api";
 import CategorySelect from "./CategorySelect";
 import { REPEAT_OPTIONS } from "../repeat";
+import { Button, inputClass } from "../ui";
 
 const InputTodo = ({ getTodos, todos }) => {
   const [description, setDescription] = useState("");
@@ -83,52 +84,37 @@ const InputTodo = ({ getTodos, todos }) => {
     }
   };
 
+  const chip =
+    "min-h-11 rounded-full border border-line bg-surface px-3 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
+
   return (
-    <Fragment>
+    <section aria-label="Add a todo" className="mb-5 rounded-2xl border border-line bg-surface p-3">
       {error && (
         <p
           role="alert"
-          className="text-red-400 text-center mb-4 text-sm font-medium bg-red-900/50 p-2 rounded"
+          className="mb-3 rounded-xl bg-danger/10 px-3 py-2 text-sm font-medium text-danger"
         >
           {error}
         </p>
       )}
-      <form onSubmit={onFill} className="flex gap-2 mb-4">
+      <form onSubmit={onSubmitForm} className="flex gap-2">
         <input
           type="text"
-          className="flex-1 p-3 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-gray-400"
-          value={sentence}
-          maxLength={300}
-          onChange={(e) => setSentence(e.target.value)}
-          placeholder="Or type it in one line: call mum friday 5pm high priority"
-          aria-label="Describe the todo in one sentence"
-        />
-        <button
-          type="submit"
-          disabled={filling || !sentence.trim()}
-          className="px-4 py-3 rounded-lg border border-gray-400 text-gray-200 hover:bg-gray-600 disabled:opacity-50 font-semibold"
-        >
-          {filling ? "Reading..." : "Fill form"}
-        </button>
-      </form>
-      {fillNote && (
-        <p role="status" className="text-gray-300 text-sm mb-4">
-          {fillNote}
-        </p>
-      )}
-      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)_auto] gap-4">
-        <input
-          type="text"
-          className="w-full p-3 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-300 placeholder-gray-400"
+          className={inputClass}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Add a new todo"
           aria-label="New todo description"
         />
+        <Button type="submit" className="shrink-0">
+          Add
+        </Button>
+      </form>
+      <div className="mt-3 flex flex-wrap gap-2">
         <input
           type="date"
           aria-label="Due date"
-          className="p-3 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-300"
+          className={chip}
           value={dueDate}
           onChange={(e) => {
             setDueDate(e.target.value);
@@ -137,7 +123,7 @@ const InputTodo = ({ getTodos, todos }) => {
           }}
         />
         <select
-          className="p-3 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-300"
+          className={chip}
           value={priority}
           aria-label="Priority"
           onChange={(e) => setPriority(e.target.value)}
@@ -147,7 +133,7 @@ const InputTodo = ({ getTodos, todos }) => {
           <option value="High">High</option>
         </select>
         <select
-          className="p-3 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-300 disabled:opacity-50"
+          className={chip}
           value={dueDate ? recurrence : "none"}
           aria-label="Repeat"
           title={dueDate ? "Repeat" : "Pick a due date to repeat"}
@@ -162,19 +148,37 @@ const InputTodo = ({ getTodos, todos }) => {
         </select>
         <CategorySelect
           key={formKey}
-          className="p-3 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-300"
+          className={chip}
           value={category}
           onChange={setCategory}
           todos={todos}
         />
-        <button
-          className="bg-gradient-to-r from-indigo-500 to-purple-600 text-white px-6 py-3 rounded-lg hover:from-indigo-600 hover:to-purple-700 transition duration-300 transform hover:scale-105 font-semibold"
-          onClick={onSubmitForm}
-        >
-          Add
-        </button>
       </div>
-    </Fragment>
+      <form onSubmit={onFill} className="mt-3 flex gap-2 border-t border-line pt-3">
+        <input
+          type="text"
+          className={inputClass}
+          value={sentence}
+          maxLength={300}
+          onChange={(e) => setSentence(e.target.value)}
+          placeholder="Or type it in one line: call mum friday 5pm high priority"
+          aria-label="Describe the todo in one sentence"
+        />
+        <Button
+          type="submit"
+          tone="outline"
+          disabled={filling || !sentence.trim()}
+          className="shrink-0"
+        >
+          {filling ? "Reading..." : "Fill form"}
+        </Button>
+      </form>
+      {fillNote && (
+        <p role="status" className="mt-2 text-sm text-muted">
+          {fillNote}
+        </p>
+      )}
+    </section>
   );
 };
 

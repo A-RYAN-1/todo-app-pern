@@ -1,10 +1,75 @@
+@import "./tokens.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 body {
   margin: 0;
+  background: rgb(var(--bg));
+  color: rgb(var(--ink));
   font-family: ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* A round tick box; the tick is drawn with a background image so the input stays a real checkbox. */
+.check {
+  appearance: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 9999px;
+  border: 2px solid rgb(var(--muted));
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 0.9rem;
+  cursor: pointer;
+}
+.check:checked {
+  border-color: rgb(var(--accent));
+  background-color: rgb(var(--accent));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+.check:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sheet-up {
+    from {
+      transform: translateY(2rem);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateX(2rem);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes shimmer {
+    50% {
+      opacity: 0.5;
+    }
+  }
+  .anim-sheet {
+    animation: sheet-up 180ms ease-out;
+  }
+  .anim-shimmer {
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+  @media (min-width: 768px) {
+    .anim-sheet {
+      animation: sheet-in 180ms ease-out;
+    }
+  }
 }

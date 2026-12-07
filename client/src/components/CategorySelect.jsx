@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CATEGORY_MAX_LENGTH, categoryOptions } from "../categories";
+import { Button } from "../ui";
 
 const NEW_CATEGORY = "__new__";
 
@@ -10,7 +11,7 @@ const CategorySelect = ({ value, onChange, todos, className }) => {
 
   if (adding) {
     return (
-      <span className="flex gap-2">
+      <span className="flex items-center gap-1">
         <input
           className={className}
           type="text"
@@ -21,16 +22,15 @@ const CategorySelect = ({ value, onChange, todos, className }) => {
           autoFocus
           onChange={(e) => onChange(e.target.value)}
         />
-        <button
-          type="button"
-          className="text-sm text-gray-300 underline"
+        <Button
+          tone="quiet"
           onClick={() => {
             setAdding(false);
             onChange(options[0]);
           }}
         >
           Use list
-        </button>
+        </Button>
       </span>
     );
   }

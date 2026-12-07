@@ -1,9 +1,9 @@
 import { API_URL } from "../config";
-import { Fragment, useState } from "react";
-import Icon from "./Icon";
+import { useState } from "react";
 import { authHeader, errorMessage } from "../api";
 import CategorySelect from "./CategorySelect";
 import { REPEAT_OPTIONS } from "../repeat";
+import { Button, Sheet, inputClass } from "../ui";
 
 const EditTodo = ({ todo, todos, getTodos, setEditingTodoId }) => {
   const [description, setDescription] = useState(todo.description);
@@ -61,77 +61,104 @@ const EditTodo = ({ todo, todos, getTodos, setEditingTodoId }) => {
     setEditingTodoId(null);
   };
 
+  const field = "block text-sm font-medium text-muted";
+
   return (
-    <Fragment>
-      <div className="flex flex-wrap items-center gap-3 flex-1 bg-gray-700 rounded-lg p-3 shadow-md">
+    <Sheet title="Edit task" onClose={cancelEdit}>
+      <form onSubmit={updateDescription} className="space-y-4">
         {error && (
-          <p role="alert" className="text-red-400 text-sm font-medium bg-red-900/50 p-2 rounded">
+          <p
+            role="alert"
+            className="rounded-xl bg-danger/10 px-3 py-2 text-sm font-medium text-danger"
+          >
             {error}
           </p>
         )}
-        <input
-          type="text"
-          aria-label="Todo description"
-          className="flex-1 min-w-[12rem] p-2 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-300"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-        <input
-          type="date"
-          aria-label="Due date"
-          className="p-2 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-300"
-          value={dueDate}
-          onChange={(e) => {
-            setDueDate(e.target.value);
-            // A repeat needs a due date; clearing the date clears the repeat too.
-            if (!e.target.value) setRecurrence("none");
-          }}
-        />
-        <select
-          className="p-2 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-300"
-          value={priority}
-          aria-label="Priority"
-          onChange={(e) => setPriority(e.target.value)}
-        >
-          <option value="Low">Low</option>
-          <option value="Medium">Medium</option>
-          <option value="High">High</option>
-        </select>
-        <select
-          className="p-2 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-300 disabled:opacity-50"
-          value={dueDate ? recurrence : "none"}
-          aria-label="Repeat"
-          disabled={!dueDate}
-          onChange={(e) => setRecurrence(e.target.value)}
-        >
-          {REPEAT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <CategorySelect
-          className="p-2 rounded-lg bg-gray-600 text-gray-200 border border-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition duration-300"
-          value={category}
-          onChange={setCategory}
-          todos={todos}
-        />
-        <button
-          className="bg-indigo-600 text-white px-3 py-2 rounded-lg hover:bg-indigo-700 transition duration-300 transform hover:scale-105"
-          onClick={updateDescription}
-          aria-label="Save changes"
-        >
-          <Icon name="check" />
-        </button>
-        <button
-          className="bg-gray-600 text-white px-3 py-2 rounded-lg hover:bg-gray-700 transition duration-300 transform hover:scale-105"
-          onClick={cancelEdit}
-          aria-label="Cancel editing"
-        >
-          <Icon name="close" />
-        </button>
-      </div>
-    </Fragment>
+        <label className={field}>
+          Task
+          <input
+            type="text"
+            aria-label="Todo description"
+            className={`${inputClass} mt-1`}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className={field}>
+            Due date
+            <input
+              type="date"
+              aria-label="Due date"
+              className={`${inputClass} mt-1`}
+              value={dueDate}
+              onChange={(e) => {
+                setDueDate(e.target.value);
+                // A repeat needs a due date; clearing the date clears the repeat too.
+                if (!e.target.value) setRecurrence("none");
+              }}
+            />
+          </label>
+          <label className={field}>
+            Priority
+            <select
+              className={`${inputClass} mt-1`}
+              value={priority}
+              aria-label="Priority"
+              onChange={(e) => setPriority(e.target.value)}
+            >
+              <option value="Low">Low</option>
+              <option value="Medium">Medium</option>
+              <option value="High">High</option>
+            </select>
+          </label>
+          <label className={field}>
+            Repeat
+            <select
+              className={`${inputClass} mt-1 disabled:opacity-50`}
+              value={dueDate ? recurrence : "none"}
+              aria-label="Repeat"
+              disabled={!dueDate}
+              onChange={(e) => setRecurrence(e.target.value)}
+            >
+              {REPEAT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className={field}>
+            Category
+            <div className="mt-1">
+              <CategorySelect
+                className={inputClass}
+                value={category}
+                onChange={setCategory}
+                todos={todos}
+              />
+            </div>
+          </div>
+        </div>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+          <input
+            type="checkbox"
+            className="check"
+            checked={completed}
+            onChange={(e) => setCompleted(e.target.checked)}
+          />
+          Completed
+        </label>
+        <div className="flex gap-2">
+          <Button type="submit" className="flex-1" aria-label="Save changes">
+            Save
+          </Button>
+          <Button tone="outline" onClick={cancelEdit} aria-label="Cancel editing">
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Sheet>
   );
 };
 
