@@ -5,7 +5,7 @@ import { Button, Sheet, inputClass } from "../ui";
 
 const itemClass = (active) =>
   `flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition-colors ${
-    active ? "bg-accent/10 text-accent" : "text-ink hover:bg-sunken"
+    active ? "bg-accent/10 font-semibold text-ink" : "text-ink hover:bg-sunken"
   }`;
 
 // Smart lists, then the user's categories, each with a count of open or matching tasks.

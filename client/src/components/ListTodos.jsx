@@ -92,7 +92,7 @@ const ListTodos = ({ todos, allTodos, getTodos, canReorder = false, emptyTitle, 
               }}
             >
               <div className="flex items-start gap-1 pr-2">
-                <span className="grid h-11 w-11 shrink-0 place-items-center">
+                <label className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center">
                   <input
                     type="checkbox"
                     checked={todo.completed}
@@ -100,7 +100,7 @@ const ListTodos = ({ todos, allTodos, getTodos, canReorder = false, emptyTitle, 
                     aria-label={`Mark ${todo.description} as done`}
                     className="check"
                   />
-                </span>
+                </label>
                 <div className="min-w-0 flex-1 py-2.5">
                   <p
                     className={`break-words font-medium ${todo.completed ? "text-muted line-through" : ""}`}

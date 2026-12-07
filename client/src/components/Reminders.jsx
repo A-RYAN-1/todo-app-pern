@@ -86,7 +86,7 @@ const Reminders = ({ todos, onOpenOverdue }) => {
       aria-label="Reminders"
       className="mb-4 rounded-2xl border border-line bg-surface p-3 pl-4"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="flex min-w-0 gap-3 py-2">
           <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
           {total === 0 ? (
@@ -99,7 +99,7 @@ const Reminders = ({ todos, onOpenOverdue }) => {
             </ul>
           )}
         </div>
-        <div className="flex shrink-0 flex-col gap-1">
+        <div className="flex shrink-0 flex-col gap-1 pl-8 sm:pl-0">
           {reminders.overdue.length > 0 && onOpenOverdue && (
             <Button tone="outline" onClick={onOpenOverdue}>
               View overdue
