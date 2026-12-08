@@ -41,7 +41,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-07 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks and your own order</sub></p>
+<p align="center"><sub>Last updated: 2026-12-08 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks, your own order and shared lists</sub></p>
 
 ---
 
@@ -97,17 +97,21 @@ Things to try in the first two minutes:
     <td colspan="2"><img src="docs/images/fill-form.png" alt="The add form after typing one sentence and pressing Fill form: description, due date, priority and category are filled in, with a note that the AI helper filled them and that nothing is saved until Add"><p align="center"><sub>Fill form: one sentence fills the fields, nothing is saved until Add (<a href="#features">features</a>, <a href="server/eval/README.md">evaluation</a>)</sub></p></td>
   </tr>
   <tr>
+    <td colspan="2"><img src="docs/images/shared-list.png" alt="A shared list called Offsite planning in the sidebar under Shared, opened as its owner: two tasks, one added by the owner and one by the invited editor, and a People button"><p align="center"><sub>A shared list: the owner and an invited editor both add tasks, each card says who added it (<a href="#features">features</a>)</sub></p></td>
+  </tr>
+  <tr>
     <td colspan="2"><img src="docs/images/api-docs.png" alt="Swagger UI at /docs listing the API routes grouped as Auth, Todos and Data, with an Authorize button for the token"><p align="center"><sub>Swagger UI at <code>/docs</code>, built from <code>/openapi.json</code> (<a href="#api-reference">API reference</a>)</sub></p></td>
   </tr>
 </table>
 
-<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet.</sub>
+<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The shared list was taken on 2026-12-08 the same way, with a second demo account as the editor; the list was deleted straight after. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet.</sub>
 
 ## Features
 
 - **A new layout (2026-12-07)**: a top bar with search and account menu, a sidebar of smart lists (All, Today, Upcoming, Overdue, Completed) and your categories with counts, a bottom bar on phones, light and dark themes, an edit sheet, and empty and error states. A reload keeps you signed in. Import, export and log out are in the account menu.
 
 - **Accounts**: register and log in; passwords are hashed with bcrypt; a login is a signed token that expires (7 days by default).
+- **Shared lists (2026-12-08)**: make a list, invite another account by username as an editor (can add, tick and delete tasks) or a viewer (read only), change a role or remove someone at any time. A person who was not invited gets 404 and cannot tell the list exists; a viewer who writes gets 403; removing someone cuts access at once. Only the owner invites, removes and deletes; anyone else can leave. Every card shows who added it. Shared lists are flat: no subtasks, repeats or reordering, and the page cannot edit a task's text yet (the API can).
 - **Private lists**: every query is scoped to the logged-in user; another user's todo id returns 404, not their data.
 - **Tasks**: description, due date, priority, category and a done flag; create, edit, tick, delete.
 - **Your own categories**: Work, Personal and Shopping are always there; choose "New category..." in the add or edit form to type your own (up to 50 characters). Every category you have used appears in the forms and the filter, with no setup.
@@ -226,6 +230,16 @@ Every route except `/health`, `/register` and `/login` needs the token from `/lo
 | `PATCH /subtasks/:id` | `{ description?, completed? }` on one of your subtasks | 200 subtask | 400, 401, 404 |
 | `PUT /todos/:id` | Replace the editable fields of one of your todos. Ticking a repeating todo done also creates the next one and returns it as `next` | 200 todo | 400, 401, 404 |
 | `DELETE /todos/:id` | Delete one of your todos or subtasks; a todo takes its subtasks with it | 200 `{deleted}` | 400, 401, 404 |
+| `GET /lists` | Lists you own or were invited to, with your `role` and the open count | 200 list | 401 |
+| `POST /lists` | `{ name }`: create a list you own | 201 list | 400, 401 |
+| `GET /lists/:id` | The list with `members`, your `role`, and its todos | 200 | 401, 404 if you are not a member |
+| `DELETE /lists/:id` | Delete the list and its todos (owner only) | 200 `{deleted}` | 401, 403, 404 |
+| `POST /lists/:id/members` | `{ username, role }` (`editor` or `viewer`): invite an existing account (owner only) | 201 member | 400, 401, 403, 404, 409 |
+| `PATCH /lists/:id/members/:userId` | `{ role }`: change a role (owner only) | 200 member | 400, 401, 403, 404 |
+| `DELETE /lists/:id/members/:userId` | Remove a member (owner only), or leave the list yourself | 200 `{removed}` | 401, 403, 404 |
+| `POST /lists/:id/todos` | Add a todo to the list (editor or owner): `description`, optional `due_date`, `priority`, `category` | 201 todo | 400, 401, 403, 404 |
+| `PUT /lists/:id/todos/:todoId` | Change or tick a list todo (editor or owner) | 200 todo | 400, 401, 403, 404 |
+| `DELETE /lists/:id/todos/:todoId` | Delete a list todo (editor or owner) | 200 `{deleted}` | 401, 403, 404 |
 | `GET /export` | Your todos without ids (top-level only; subtasks are not exported) | 200 list | 401 |
 | `POST /import` | `{ "todos": [...] }`, 1 to 500 items, all or nothing | 201 `{imported}` | 400, 401 |
 
@@ -356,6 +370,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): Render's free service s
 - Subtasks are one level deep, are not exported or imported, and have no due date, priority or reordering in the page (the API can reorder them with `parent_id`). Dragging a card does not work on a touch screen; the up and down buttons do.
 - The order is last write wins: two tabs that reorder at the same time end with whichever request arrived last.
 - Subtasks and ordering were checked on the live site with the demo account on 2026-11-23 (add, tick, 1/3 badge, move up, drag, order kept after a new login); the test data was removed afterwards. Not checked: a phone, a slow connection, or two people using one account.
+- Shared lists: invite is by username because accounts have no email, so the owner must know it exactly. Shared todos have no subtasks, repeats, order or text edit, and they are not in the export, the reminders or the smart lists. Two people editing one task at once end with whichever request arrived last. Checked on the live API on 2026-12-08 with two accounts (read as a non-member 404, viewer write 403, promote, editor add 201, revoke then 404, delete); the lists were removed afterwards. Not checked live: more than two people, a phone, a slow connection.
 - Categories cannot be renamed or deleted in one step; a category disappears from the list when no task uses it, and renaming means editing each task.
 - Lighthouse was run on the login page only. axe on the logged-in list at 390 and 1440 px found 0 violations on 2026-12-07; the dark theme and the edit sheet were checked in a mocked-API run, not on the live site. Swipe actions and touch drag are not built or checked.
 - Fill from one sentence: on a fixed set of 85 hand-labelled sentences (today fixed to Monday 2026-11-09), the model with prompt `nl-task-v2` got description, due date and priority all right in 94.1% of them, and the rule parser 95.3%; the rule parser was written with those sentences in view, so that tie flatters it. On 25 differently worded sentences written afterwards and run once without tuning, the model got 84% and the rules 68% (a small sample). The prompt was tuned on 64 of the 85; the other 21 were held back (model 100%, but the prompt moved little between versions). Category is reported apart (model 63.5%, rules 80%) because the labels are partly a matter of taste. "next friday" on a Monday means the Friday of the same week by this project's rule. Measured 2026-11-09 on `gemini-3.5-flash-lite`; the quota is in memory, so it resets when the API restarts.
@@ -370,7 +385,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): Render's free service s
 - [x] Due-date reminders and recurring tasks (2026-11-13)
 - [x] OpenAPI spec and Swagger UI, checked against the routes in CI (2026-11-16)
 - [x] Subtasks and manual ordering (2026-11-23)
-- [ ] Shared lists with viewer and editor roles
+- [x] Shared lists with viewer and editor roles (2026-12-08)
 - [ ] Offline use with sync
 
 ## Credits
