@@ -1,5 +1,5 @@
 import Icon from "./Icon";
-import { SMART_LISTS, categoryView, countIn } from "../lists";
+import { SMART_LISTS, categoryView, countIn, sharedView } from "../lists";
 import { categoryOptions } from "../categories";
 import { Button, Sheet, inputClass } from "../ui";
 
@@ -9,7 +9,7 @@ const itemClass = (active) =>
   }`;
 
 // Smart lists, then the user's categories, each with a count of open or matching tasks.
-export const ListNav = ({ label, todos, view, onPick, today }) => (
+export const ListNav = ({ label, todos, view, onPick, today, shared = [], onNewList }) => (
   <nav aria-label={label} className="space-y-1">
     {SMART_LISTS.map((list) => (
       <button
@@ -41,6 +41,29 @@ export const ListNav = ({ label, todos, view, onPick, today }) => (
         </button>
       );
     })}
+    <p className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-muted">
+      Shared
+    </p>
+    {shared.map((list) => {
+      const id = sharedView(list.list_id);
+      return (
+        <button
+          key={list.list_id}
+          type="button"
+          className={itemClass(view === id)}
+          aria-current={view === id ? "page" : undefined}
+          onClick={() => onPick(id)}
+        >
+          <Icon name="users" className="h-5 w-5" />
+          <span className="flex-1 truncate">{list.name}</span>
+          <span className="text-xs text-muted">{list.open_count}</span>
+        </button>
+      );
+    })}
+    <button type="button" className={`${itemClass(false)} text-muted`} onClick={onNewList}>
+      <Icon name="plus" className="h-5 w-5" />
+      New shared list
+    </button>
   </nav>
 );
 

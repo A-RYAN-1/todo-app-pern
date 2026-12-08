@@ -19,6 +19,7 @@ const {
 } = require("./validation");
 const logger = require("./logger");
 const { docsRouter } = require("./docs");
+const { listsRouter } = require("./lists");
 const { parseText } = require("./nlparse");
 const { nextDueDate } = require("./recurrence");
 const { createGemini } = require("./nlparse/gemini");
@@ -160,7 +161,7 @@ function createApp({
     }
     try {
       const rows = await pool.query(
-        "SELECT DISTINCT category FROM todo WHERE user_id = $1 AND category IS NOT NULL",
+        "SELECT DISTINCT category FROM todo WHERE user_id = $1 AND list_id IS NULL AND category IS NOT NULL",
         [req.user.id]
       );
       const categories = [...DEFAULT_CATEGORIES];
@@ -202,7 +203,7 @@ function createApp({
                      WHEN due_date = $2::date THEN 'today'
                      ELSE 'tomorrow' END AS bucket
            FROM todo
-          WHERE user_id = $1 AND completed = FALSE AND due_date <= $2::date + 1
+          WHERE user_id = $1 AND list_id IS NULL AND completed = FALSE AND due_date <= $2::date + 1
           ORDER BY due_date ASC, todo_id ASC`,
         [req.user.id, today]
       );
@@ -219,7 +220,7 @@ function createApp({
     if (error) return fail(res, 400, error);
     try {
       const result = await pool.query(
-        "INSERT INTO todo (user_id, description, due_date, priority, category, completed, recurrence, position) VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT COALESCE(MAX(position), 0) + 1 FROM todo WHERE user_id = $1 AND parent_id IS NULL)) RETURNING *",
+        "INSERT INTO todo (user_id, description, due_date, priority, category, completed, recurrence, position) VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT COALESCE(MAX(position), 0) + 1 FROM todo WHERE user_id = $1 AND parent_id IS NULL AND list_id IS NULL)) RETURNING *",
         [
           req.user.id,
           value.description,
@@ -240,7 +241,7 @@ function createApp({
   app.get("/todos", authenticate, async (req, res) => {
     try {
       const result = await pool.query(
-        "SELECT * FROM todo WHERE user_id = $1 ORDER BY position ASC NULLS LAST, todo_id ASC",
+        "SELECT * FROM todo WHERE user_id = $1 AND list_id IS NULL ORDER BY position ASC NULLS LAST, todo_id ASC",
         [req.user.id]
       );
       const children = new Map();
@@ -271,7 +272,7 @@ function createApp({
       await client.query("BEGIN");
       const held = await client.query(
         `SELECT position FROM todo
-          WHERE user_id = $1 AND todo_id = ANY($2::int[]) AND parent_id IS NOT DISTINCT FROM $3::int
+          WHERE user_id = $1 AND list_id IS NULL AND todo_id = ANY($2::int[]) AND parent_id IS NOT DISTINCT FROM $3::int
           ORDER BY position ASC NULLS LAST, todo_id ASC
             FOR UPDATE`,
         [req.user.id, value.ids, value.parentId]
@@ -306,7 +307,7 @@ function createApp({
     try {
       await client.query("BEGIN");
       const before = await client.query(
-        "SELECT completed FROM todo WHERE todo_id = $1 AND user_id = $2 AND parent_id IS NULL FOR UPDATE",
+        "SELECT completed FROM todo WHERE todo_id = $1 AND user_id = $2 AND parent_id IS NULL AND list_id IS NULL FOR UPDATE",
         [id, req.user.id]
       );
       if (before.rows.length === 0) {
@@ -314,7 +315,7 @@ function createApp({
         return fail(res, 404, "Todo not found");
       }
       const result = await client.query(
-        "UPDATE todo SET description = $1, due_date = $2, priority = $3, category = $4, completed = $5, recurrence = $6 WHERE todo_id = $7 AND user_id = $8 AND parent_id IS NULL RETURNING *",
+        "UPDATE todo SET description = $1, due_date = $2, priority = $3, category = $4, completed = $5, recurrence = $6 WHERE todo_id = $7 AND user_id = $8 AND parent_id IS NULL AND list_id IS NULL RETURNING *",
         [
           value.description,
           value.due_date,
@@ -335,10 +336,10 @@ function createApp({
         const created = await client.query(
           `INSERT INTO todo (user_id, description, due_date, priority, category, completed, recurrence, position)
            SELECT $1::int, $2::varchar, $3::date, $4::varchar, $5::varchar, FALSE, $6::varchar,
-                  (SELECT COALESCE(MAX(position), 0) + 1 FROM todo WHERE user_id = $1 AND parent_id IS NULL)
+                  (SELECT COALESCE(MAX(position), 0) + 1 FROM todo WHERE user_id = $1 AND parent_id IS NULL AND list_id IS NULL)
             WHERE NOT EXISTS (
               SELECT 1 FROM todo
-               WHERE user_id = $1 AND description = $2 AND due_date = $3
+               WHERE user_id = $1 AND list_id IS NULL AND description = $2 AND due_date = $3
                  AND recurrence = $6 AND completed = FALSE)
            RETURNING *`,
           [
@@ -371,7 +372,7 @@ function createApp({
     try {
       await client.query("BEGIN");
       const parent = await client.query(
-        "SELECT parent_id FROM todo WHERE todo_id = $1 AND user_id = $2 FOR UPDATE",
+        "SELECT parent_id FROM todo WHERE todo_id = $1 AND user_id = $2 AND list_id IS NULL FOR UPDATE",
         [id, req.user.id]
       );
       if (parent.rows.length === 0) {
@@ -427,7 +428,7 @@ function createApp({
     if (!id) return fail(res, 400, "Invalid todo id");
     try {
       const result = await pool.query(
-        "DELETE FROM todo WHERE todo_id = $1 AND user_id = $2 RETURNING todo_id",
+        "DELETE FROM todo WHERE todo_id = $1 AND user_id = $2 AND list_id IS NULL RETURNING todo_id",
         [id, req.user.id]
       );
       if (result.rows.length === 0) return fail(res, 404, "Todo not found");
@@ -440,7 +441,7 @@ function createApp({
   app.get("/export", authenticate, async (req, res) => {
     try {
       const result = await pool.query(
-        "SELECT description, due_date, priority, category, completed, recurrence FROM todo WHERE user_id = $1 AND parent_id IS NULL ORDER BY todo_id",
+        "SELECT description, due_date, priority, category, completed, recurrence FROM todo WHERE user_id = $1 AND parent_id IS NULL AND list_id IS NULL ORDER BY todo_id",
         [req.user.id]
       );
       res.json(result.rows);
@@ -465,7 +466,7 @@ function createApp({
       await client.query("BEGIN");
       for (const v of values) {
         await client.query(
-          "INSERT INTO todo (user_id, description, due_date, priority, category, completed, recurrence, position) VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT COALESCE(MAX(position), 0) + 1 FROM todo WHERE user_id = $1 AND parent_id IS NULL))",
+          "INSERT INTO todo (user_id, description, due_date, priority, category, completed, recurrence, position) VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT COALESCE(MAX(position), 0) + 1 FROM todo WHERE user_id = $1 AND parent_id IS NULL AND list_id IS NULL))",
           [
             req.user.id,
             v.description,
@@ -486,6 +487,8 @@ function createApp({
       client.release();
     }
   });
+
+  app.use(listsRouter({ pool, authenticate, fail, serverError }));
 
   app.use(docsRouter());
 

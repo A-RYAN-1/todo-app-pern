@@ -124,6 +124,33 @@ function validateOrder(body) {
   return { value: { ids, parentId: rawParent ?? null } };
 }
 
+const MAX_LISTS = 20;
+const MAX_MEMBERS = 20;
+const ROLES = ["viewer", "editor"];
+
+function validateListName(body) {
+  const name = (body || {}).name;
+  if (typeof name !== "string" || name.trim().length === 0 || name.trim().length > 50) {
+    return { error: "Name must be 1-50 characters" };
+  }
+  return { value: { name: name.trim() } };
+}
+
+// Who to share with (by username) and as what.
+function validateMember(body) {
+  const { username, role } = body || {};
+  if (typeof username !== "string" || username.trim().length < 3 || username.trim().length > 50) {
+    return { error: "Username must be 3-50 characters" };
+  }
+  if (!ROLES.includes(role)) return { error: "Role must be viewer or editor" };
+  return { value: { username: username.trim(), role } };
+}
+
+function validateRole(body) {
+  const role = (body || {}).role;
+  return ROLES.includes(role) ? { value: { role } } : { error: "Role must be viewer or editor" };
+}
+
 function parseId(raw) {
   return /^\d{1,9}$/.test(raw) && Number(raw) > 0 ? Number(raw) : null;
 }
@@ -134,6 +161,11 @@ module.exports = {
   validateSubtask,
   validateSubtaskPatch,
   validateOrder,
+  validateListName,
+  validateMember,
+  validateRole,
+  MAX_LISTS,
+  MAX_MEMBERS,
   MAX_SUBTASKS,
   parseId,
   isRealDate,

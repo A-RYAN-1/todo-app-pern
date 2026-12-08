@@ -10,6 +10,12 @@ export const SMART_LISTS = [
 
 export const categoryView = (name) => `cat:${name}`;
 
+// A shared list is a view of its own: "list:12". sharedIdOf gives the id back, or null for any other view.
+export const sharedView = (id) => `list:${id}`;
+export const sharedIdOf = (view) => (/^list:\d+$/.test(view) ? Number(view.slice(5)) : null);
+
+export const canEdit = (role) => role === "owner" || role === "editor";
+
 const dayOf = (todo) => (todo.due_date ? todo.due_date.split("T")[0] : null);
 
 export function inView(todo, view, today) {
