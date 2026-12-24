@@ -1,0 +1,44 @@
+// Lets the app itself open without a network. Only this site's page and its build files are kept here;
+// the API is another origin and is never touched (the tasks are kept by src/sync.js).
+const CACHE = "todo-app";
+const PAGE = "/";
+
+// Keeps the page together with the files it names, and drops files of older builds.
+async function keep(response) {
+  const html = await response.clone().text();
+  const files = [...html.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]);
+  const cache = await caches.open(CACHE);
+  const missing = [];
+  for (const file of files) if (!(await cache.match(file))) missing.push(file);
+  await cache.addAll(missing); // all or nothing, so a page is never kept without its files
+  await cache.put(PAGE, response);
+  for (const request of await cache.keys()) {
+    const { pathname } = new URL(request.url);
+    if (pathname !== PAGE && !files.includes(pathname)) await cache.delete(request);
+  }
+}
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(fetch(PAGE, { cache: "no-cache" }).then(keep));
+});
+
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          const isPage = new URL(request.url).pathname === PAGE;
+          if (response.ok && isPage) event.waitUntil(keep(response.clone()).catch(() => {}));
+          return response;
+        })
+        .catch(async () => (await caches.match(PAGE)) || Response.error())
+    );
+    return;
+  }
+  event.respondWith(caches.match(request).then((kept) => kept || fetch(request)));
+});

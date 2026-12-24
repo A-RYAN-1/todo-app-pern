@@ -1,61 +1,62 @@
-import { API_URL } from "./config";
 import { useState, useCallback, useEffect } from "react";
 import InputTodo from "./components/InputTodo";
 import ListTodos from "./components/ListTodos";
 import Reminders from "./components/Reminders";
 import Login from "./components/Login";
 import { AccountSheet, BottomBar, ListNav, TopBar } from "./components/Shell";
-import { authHeader, call, errorMessage, localDate } from "./api";
+import { call, localDate } from "./api";
 import { inView, sharedIdOf, viewTitle } from "./lists";
 import SharedList, { NewListSheet } from "./components/SharedList";
+import SyncStatus from "./components/SyncStatus";
+import { USER_KEY, clearStore, signedInUser } from "./sync";
+import { useTodoSync } from "./useTodoSync";
 import { applyTheme, getTheme } from "./theme";
 import { ErrorState, Sheet, Skeleton, ToastProvider } from "./ui";
 
-const USER_KEY = "todo-user";
-
 const App = () => {
-  const [todos, setTodos] = useState([]);
+  // A stored token keeps the login over a reload; the server's 401 is what ends it.
+  const [user, setUser] = useState(signedInUser);
+
+  // Signing in or out in another tab applies to this one too.
+  useEffect(() => {
+    const onStorage = (event) => event.key === USER_KEY && setUser(signedInUser());
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const signOut = useCallback(() => {
+    localStorage.removeItem("token");
+    localStorage.removeItem(USER_KEY);
+    setUser(null);
+  }, []);
+
+  const login = (username, token) => {
+    const name = username.trim();
+    localStorage.setItem("token", token);
+    localStorage.setItem(USER_KEY, name);
+    setUser(name);
+  };
+
+  if (user === null) return <Login login={login} />;
+  return <Home key={user} user={user} onSignOut={signOut} />;
+};
+
+const Home = ({ user, onSignOut }) => {
   const [lists, setLists] = useState([]);
-  const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [view, setView] = useState("all");
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState(null);
   const [sheet, setSheet] = useState(null);
   const [notice, setNotice] = useState("");
   const [theme, setTheme] = useState(getTheme);
+  // An expired login keeps the saved list and waiting changes for the next sign-in; Logout removes them.
+  const sync = useTodoSync(user, onSignOut);
+  const { todos, loaded, loadError, offline, waiting, mutate, refresh: getTodos } = sync;
 
-  const logout = useCallback(() => {
-    localStorage.removeItem("token");
-    localStorage.removeItem(USER_KEY);
-    setIsAuthenticated(false);
-    setUser(null);
-    setTodos([]);
-    setLists([]);
-    setView("all");
-    setLoaded(false);
-    setSheet(null);
-  }, []);
-
-  const getTodos = useCallback(async () => {
-    try {
-      const response = await fetch(`${API_URL}/todos`, { headers: authHeader() });
-      if (response.status === 401) {
-        logout();
-        return false;
-      }
-      if (!response.ok) throw new Error(await errorMessage(response, "Could not load todos"));
-      setTodos(await response.json());
-      setLoadError("");
-      setLoaded(true);
-      return true;
-    } catch (err) {
-      setLoadError(err.message);
-      return false;
-    }
-  }, [logout]);
+  const logout = () => {
+    clearStore(user);
+    onSignOut();
+  };
 
   // The lists shared with this user; a failure leaves the sidebar as it was.
   const getLists = useCallback(async () => {
@@ -66,26 +67,13 @@ const App = () => {
     }
   }, []);
 
-  // A reload keeps the login: a stored token is tried before the sign-in form is shown.
+  // After the first load, and again when the connection is back.
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) return;
-    (async () => {
-      if (await getTodos()) {
-        setUser(localStorage.getItem(USER_KEY) || "you");
-        setIsAuthenticated(true);
-        getLists();
-      }
-    })();
-  }, [getTodos, getLists]);
-
-  const login = (username, token) => {
-    localStorage.setItem("token", token);
-    localStorage.setItem(USER_KEY, username);
-    setIsAuthenticated(true);
-    setUser(username);
-    getTodos().then((ok) => ok && getLists());
-  };
+    const start = async () => {
+      if (loaded && !offline) await getLists();
+    };
+    start();
+  }, [loaded, offline, getLists]);
 
   const today = localDate();
   const filteredTodos = todos.filter((todo) => {
@@ -98,12 +86,14 @@ const App = () => {
   const filtering = searchTerm !== "" || priorityFilter !== "All" || view !== "all";
 
   const exportTodos = async () => {
-    const response = await fetch(`${API_URL}/export`, { headers: authHeader() });
-    if (!response.ok) {
-      setNotice(await errorMessage(response, "Export failed"));
+    let data;
+    try {
+      data = await call("/export");
+    } catch (err) {
+      setNotice(err.message);
+      setSheet(null);
       return;
     }
-    const data = await response.json();
     const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -123,17 +113,15 @@ const App = () => {
       setNotice("That file is not valid JSON");
       return;
     }
-    const response = await fetch(`${API_URL}/import`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...authHeader() },
-      body: JSON.stringify({ todos: imported }),
-    });
-    if (!response.ok) {
-      setNotice(await errorMessage(response, "Import failed"));
+    setSheet(null);
+    try {
+      await call("/import", { method: "POST", body: { todos: imported } });
+    } catch (err) {
+      setNotice(err.message);
       return;
     }
+    setNotice("");
     getTodos();
-    setSheet(null);
   };
 
   const sharedId = sharedIdOf(view);
@@ -144,8 +132,6 @@ const App = () => {
     setView(id);
     setSheet(null);
   };
-
-  if (!isAuthenticated) return <Login login={login} />;
 
   const emptyCopy =
     searchTerm || priorityFilter !== "All"
@@ -210,7 +196,7 @@ const App = () => {
                   {notice}
                 </p>
               )}
-              {loadError && loaded && (
+              {loadError && loaded && !offline && (
                 <p
                   role="alert"
                   className="mb-4 rounded-xl bg-danger/10 px-3 py-2 text-sm font-medium text-danger"
@@ -218,8 +204,20 @@ const App = () => {
                   {loadError}
                 </p>
               )}
-              <Reminders todos={todos} onOpenOverdue={() => pick("overdue")} />
-              <InputTodo getTodos={getTodos} todos={todos} />
+              <SyncStatus
+                offline={offline}
+                sending={sync.sending}
+                serverDown={sync.serverDown}
+                loaded={loaded}
+                waiting={waiting}
+                notes={sync.notes}
+                onRetry={getTodos}
+                onDismiss={sync.dismissNote}
+              />
+              {loaded && !offline && (
+                <Reminders todos={todos} onOpenOverdue={() => pick("overdue")} />
+              )}
+              <InputTodo mutate={mutate} todos={todos} />
               {!loaded && loadError ? (
                 <ErrorState message={loadError} onRetry={getTodos} />
               ) : !loaded ? (
@@ -233,7 +231,9 @@ const App = () => {
                   todos={filteredTodos}
                   allTodos={todos}
                   getTodos={getTodos}
-                  canReorder={!filtering}
+                  mutate={mutate}
+                  offline={offline}
+                  canReorder={!filtering && !offline && waiting === 0}
                   emptyTitle={emptyCopy.title}
                   emptyHint={emptyCopy.hint}
                 />
@@ -281,6 +281,7 @@ const App = () => {
           }}
           onExport={exportTodos}
           onImport={importTodos}
+          waiting={waiting}
           onLogout={logout}
           onClose={() => setSheet(null)}
         />

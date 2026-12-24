@@ -41,7 +41,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-08 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks, your own order and shared lists</sub></p>
+<p align="center"><sub>Last updated: 2026-12-24 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks, your own order, shared lists and offline use</sub></p>
 
 ---
 
@@ -112,6 +112,7 @@ Things to try in the first two minutes:
 
 - **Accounts**: register and log in; passwords are hashed with bcrypt; a login is a signed token that expires (7 days by default).
 - **Shared lists (2026-12-08)**: make a list, invite another account by username as an editor (can add, tick and delete tasks) or a viewer (read only), change a role or remove someone at any time. A person who was not invited gets 404 and cannot tell the list exists; a viewer who writes gets 403; removing someone cuts access at once. Only the owner invites, removes and deletes; anyone else can leave. Every card shows who added it. Shared lists are flat: no subtasks, repeats or reordering, and the page cannot edit a task's text yet (the API can).
+- **Offline use (2026-12-24)**: the app opens without a network and shows your last saved list. You can add, edit, tick and delete tasks; each waits on the device, marked "Not sent yet", over reloads too, and is sent in order when the connection is back. A task added offline lands once even when the first answer was lost. If you edited an old copy, only the fields you changed are written; when you and another device changed the same field, the later one wins and a note shows what it replaced. Logging out removes the saved data from the device, after a warning if something was not sent.
 - **Private lists**: every query is scoped to the logged-in user; another user's todo id returns 404, not their data.
 - **Tasks**: description, due date, priority, category and a done flag; create, edit, tick, delete.
 - **Your own categories**: Work, Personal and Shopping are always there; choose "New category..." in the add or edit form to type your own (up to 50 characters). Every category you have used appears in the forms and the filter, with no setup.
@@ -184,6 +185,7 @@ Both queries carry `user_id` from the verified token, so a todo that belongs to 
 3. **Import is one transaction.** A 300-item file with a bad item 200 changes nothing, instead of leaving half a list. Trade-off: the whole request is held in memory (capped at 500 items and 200 kB).
 4. **DATE columns are returned as plain `YYYY-MM-DD` strings.** The default driver behaviour builds a local-time `Date`, and JSON serialisation then shifts the day by the server's timezone offset. Trade-off: the string is not a `Date` object in server code, which nothing needs.
 5. **Tests run against a real PostgreSQL**, not a mock: the queries and the per-user scoping are the point of the app. Trade-off: the API tests need a database (Docker Compose locally, a service container in CI).
+6. **The offline queue lives in `localStorage`, and the merge is done by the server.** An edit is sent with the values it started from (`base`), and the server compares three versions inside one transaction, so no version column or client clock is needed. Trade-off: `localStorage` is small (about 5 MB) and readable by scripts on the page, like the login token.
 
 <details>
 <summary><strong>Project structure</strong></summary>
@@ -192,6 +194,7 @@ Both queries carry `user_id` from the verified token, so a todo that belongs to 
 server/
   app.js          routes, middleware, error handling (createApp)
   validation.js   input rules for credentials, todos and ids
+  merge.js        merges an edit made on an older copy
   config.js       reads and checks environment variables
   logger.js       JSON log lines
   index.js        starts the server
@@ -202,9 +205,11 @@ server/
 client/
   src/App.jsx             state, filters, export and import
   src/components/         Login, InputTodo, ListTodos, EditTodo, CategorySelect, Icon
+  src/sync.js, useTodoSync.js   saved list, queue of unsent changes, sending
+  public/sw.js            opens the app without a network
   src/categories.js       the category list shown in forms and filter
   src/api.js, config.js   auth header, error messages, API URL
-  src/App.test.jsx        client tests
+  src/*.test.jsx          client tests
 docker-compose.yml        local Postgres with the schema loaded
 .github/workflows/        ci.yml, uptime.yml
 docs/images/              screenshots used in this README
@@ -224,11 +229,11 @@ Every route except `/health`, `/register` and `/login` needs the token from `/lo
 | `GET /todos` | Your todos in your own order, each with `subtasks` (in order) and `progress` (`{done, total}`); subtasks are not listed as todos | 200 list | 401 |
 | `POST /todos/parse` | `{ text, today }` (`today` is the caller's date, `YYYY-MM-DD`, within two days of the server's): returns `description`, `due_date`, `priority`, `category`, `source` (`model` or `rules`) and `limited`. Saves nothing | 200 | 400, 401, 429 |
 | `GET /todos/reminders?today=` | Your open todos that are overdue, due today or due tomorrow by the caller's date (`today`, `YYYY-MM-DD`, within two days of the server's): `{ overdue, today, tomorrow }` | 200 | 400, 401 |
-| `POST /todos` | Create: `description` (1-300), optional `due_date` (`YYYY-MM-DD`), `priority` (Low, Medium, High), `category` (up to 50, trimmed; any text, so it can be a custom one), `completed`, `recurrence` (`daily`, `weekly`, `monthly`, `none` or absent; needs a due date) | 201 todo | 400, 401 |
+| `POST /todos` | Create: `description` (1-300), optional `due_date` (`YYYY-MM-DD`), `priority` (Low, Medium, High), `category` (up to 50, trimmed; any text, so it can be a custom one), `completed`, `recurrence` (`daily`, `weekly`, `monthly`, `none` or absent; needs a due date), `client_id` (a UUID made by the client: sent again, it returns the todo it already made) | 201 todo, 200 if already created | 400, 401, 409 |
 | `PUT /todos/order` | `{ ids, parent_id? }`: the ids (1 to 500, each once) take, in the order sent, the positions those ids hold now, so todos left out keep theirs. With `parent_id` the ids are the subtasks of that todo | 200 `{ordered}` | 400, 401, 404 if any id is not yours or not in that scope |
 | `POST /todos/:id/subtasks` | `{ description }` (1-300): add a subtask to one of your todos; at most 50 each, and not to a subtask | 201 subtask | 400, 401, 404 |
 | `PATCH /subtasks/:id` | `{ description?, completed? }` on one of your subtasks | 200 subtask | 400, 401, 404 |
-| `PUT /todos/:id` | Replace the editable fields of one of your todos. Ticking a repeating todo done also creates the next one and returns it as `next` | 200 todo | 400, 401, 404 |
+| `PUT /todos/:id` | Replace the editable fields of one of your todos. Ticking a repeating todo done also creates the next one and returns it as `next`. With `base` (the values the edit started from) only the fields that differ from it are written, and `replaced` holds newer values this edit overwrote | 200 todo | 400, 401, 404 |
 | `DELETE /todos/:id` | Delete one of your todos or subtasks; a todo takes its subtasks with it | 200 `{deleted}` | 400, 401, 404 |
 | `GET /lists` | Lists you own or were invited to, with your `role` and the open count | 200 list | 401 |
 | `POST /lists` | `{ name }`: create a list you own | 201 list | 400, 401 |
@@ -247,7 +252,7 @@ Every route except `/health`, `/register` and `/login` needs the token from `/lo
 
 | Area | What is in place |
 |---|---|
-| Tests | 65 server tests (validation, the rule parser, model-answer checks, quota, the Gemini client, evaluation scoring, date arithmetic for repeating tasks, and API tests against Postgres: subtasks, manual order and the migration, auth, validation, per-user isolation, import rollback, repeat-once on ticking, reminder buckets, rate limit, health) and 34 client tests (subtasks, moving todos, the order helpers, login errors, token storage, ticking a task, expired token, categories, Fill form, the Reminders panel, the repeat choice and badge). All passing on 2026-11-13. |
+| Tests | 87 server tests (validation, repeated creates and the merge of old edits, the rule parser, model-answer checks, quota, the Gemini client, evaluation scoring, date arithmetic for repeating tasks, and API tests against Postgres: subtasks, manual order and the migration, auth, validation, per-user isolation, import rollback, repeat-once on ticking, reminder buckets, rate limit, health) and 67 client tests (offline reload, queue, lost answers, conflicts, logout, subtasks, moving todos, the order helpers, login errors, token storage, ticking a task, expired token, categories, Fill form, the Reminders panel, the repeat choice and badge). All passing on 2026-11-13. |
 | CI | GitHub Actions on every push and pull request: ESLint, Prettier, migrations, tests (including the check that `server/openapi.json` is valid OpenAPI 3 and matches the served routes) and `npm audit` for the API; ESLint, Prettier, tests, build and `npm audit` for the client. |
 | Monitoring | An uptime workflow requests `/health` and the client every 30 minutes; a failure emails the repository owner. |
 | Security | Passwords hashed with bcrypt, tokens expire, helmet headers, CORS limited to the client origin, login and register rate limited, every query parameterised and scoped to the user, secrets only from the environment. `npm audit` for production dependencies: 0 vulnerabilities on 2026-10-17 (server and client). |
@@ -368,6 +373,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): Render's free service s
 - Rate limiting covers login and register only, and counts per IP address.
 - Reminders are in the page: a browser notification needs the site open in a tab, and there is no email or phone push. A repeating task is created when you tick it, so a task nobody ticks does not repeat. A monthly task clamps to a shorter month and stays on the clamped day afterwards (31 Jan, 28 Feb, 28 Mar).
 - Subtasks are one level deep, are not exported or imported, and have no due date, priority or reordering in the page (the API can reorder them with `parent_id`). Dragging a card does not work on a touch screen; the up and down buttons do.
+- Offline use covers your own tasks. Subtasks, ordering, shared lists, reminders, Fill form, import and export need a connection. The first visit and sign-in need one too. If the login expired while you were offline, the changes wait on the device until you sign in again. Without storage (some private windows) unsent changes last only until the tab closes.
 - The order is last write wins: two tabs that reorder at the same time end with whichever request arrived last.
 - Subtasks and ordering were checked on the live site with the demo account on 2026-11-23 (add, tick, 1/3 badge, move up, drag, order kept after a new login); the test data was removed afterwards. Not checked: a phone, a slow connection, or two people using one account.
 - Shared lists: invite is by username because accounts have no email, so the owner must know it exactly. Shared todos have no subtasks, repeats, order or text edit, and they are not in the export, the reminders or the smart lists. Two people editing one task at once end with whichever request arrived last. Checked on the live API on 2026-12-08 with two accounts (read as a non-member 404, viewer write 403, promote, editor add 201, revoke then 404, delete); the lists were removed afterwards. Not checked live: more than two people, a phone, a slow connection.
@@ -386,7 +392,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): Render's free service s
 - [x] OpenAPI spec and Swagger UI, checked against the routes in CI (2026-11-16)
 - [x] Subtasks and manual ordering (2026-11-23)
 - [x] Shared lists with viewer and editor roles (2026-12-08)
-- [ ] Offline use with sync
+- [x] Offline use with sync (2026-12-24)
 
 ## Credits
 

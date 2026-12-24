@@ -1,17 +1,18 @@
-import { API_URL } from "../config";
 import { useState } from "react";
-import { authHeader, errorMessage } from "../api";
+import { fieldsOf, updateOp } from "../sync";
 import CategorySelect from "./CategorySelect";
 import { REPEAT_OPTIONS } from "../repeat";
 import { Button, Sheet, inputClass } from "../ui";
 
-const EditTodo = ({ todo, todos, getTodos, setEditingTodoId }) => {
+const EditTodo = ({ todo, todos, mutate, setEditingTodoId }) => {
   const [description, setDescription] = useState(todo.description);
   const [dueDate, setDueDate] = useState(todo.due_date ? todo.due_date.split("T")[0] : "");
   const [priority, setPriority] = useState(todo.priority || "Low");
   const [category, setCategory] = useState(todo.category || "Personal");
   const [completed, setCompleted] = useState(todo.completed || false);
   const [recurrence, setRecurrence] = useState(todo.recurrence || "none");
+  // What this edit started from; the task may change underneath while the sheet is open.
+  const [base] = useState(() => fieldsOf(todo));
   const [error, setError] = useState("");
 
   const updateDescription = async (e) => {
@@ -25,26 +26,17 @@ const EditTodo = ({ todo, todos, getTodos, setEditingTodoId }) => {
       return;
     }
     try {
-      const body = {
+      const fields = fieldsOf({
         description,
         due_date: dueDate,
         priority,
         category,
         completed,
         recurrence: dueDate ? recurrence : "none",
-      };
-      const response = await fetch(`${API_URL}/todos/${todo.todo_id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeader(),
-        },
-        body: JSON.stringify(body),
       });
-      if (!response.ok) throw new Error(await errorMessage(response, "Failed to update todo"));
+      await mutate(updateOp(todo.todo_id, fields, base));
       setError("");
       setEditingTodoId(null);
-      getTodos();
     } catch (err) {
       setError(err.message || "An error occurred. Please try again.");
     }

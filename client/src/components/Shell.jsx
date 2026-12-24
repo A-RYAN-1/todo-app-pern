@@ -147,7 +147,16 @@ const THEMES = [
   { id: "dark", label: "Dark", icon: "moon" },
 ];
 
-export const AccountSheet = ({ user, theme, onTheme, onExport, onImport, onLogout, onClose }) => (
+export const AccountSheet = ({
+  user,
+  theme,
+  waiting,
+  onTheme,
+  onExport,
+  onImport,
+  onLogout,
+  onClose,
+}) => (
   <Sheet title="Account" onClose={onClose}>
     <p className="mb-5 text-sm text-muted">
       Signed in as <span className="font-semibold text-ink">{user}</span>
@@ -186,9 +195,15 @@ export const AccountSheet = ({ user, theme, onTheme, onExport, onImport, onLogou
         Import todos
       </label>
     </div>
+    {waiting > 0 && (
+      <p className="mb-3 text-sm text-danger">
+        {waiting === 1 ? "1 change has" : `${waiting} changes have`} not reached the server. Logging
+        out removes {waiting === 1 ? "it" : "them"} from this device.
+      </p>
+    )}
     <Button tone="outline" className="w-full text-danger" onClick={onLogout}>
       <Icon name="logout" className="h-5 w-5" />
-      Logout
+      {waiting > 0 ? "Logout and discard" : "Logout"}
     </Button>
   </Sheet>
 );

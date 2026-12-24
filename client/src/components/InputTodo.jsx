@@ -1,17 +1,18 @@
-import { API_URL } from "../config";
 import { useState } from "react";
-import { authHeader, errorMessage, localDate } from "../api";
+import { call, localDate } from "../api";
+import { createOp, fieldsOf } from "../sync";
 import CategorySelect from "./CategorySelect";
 import { REPEAT_OPTIONS } from "../repeat";
 import { Button, inputClass } from "../ui";
 
-const InputTodo = ({ getTodos, todos }) => {
+const InputTodo = ({ mutate, todos }) => {
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [priority, setPriority] = useState("Low");
   const [category, setCategory] = useState("Personal");
   const [recurrence, setRecurrence] = useState("none");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const [sentence, setSentence] = useState("");
   const [filling, setFilling] = useState(false);
@@ -24,14 +25,10 @@ const InputTodo = ({ getTodos, todos }) => {
     setFilling(true);
     setFillNote("");
     try {
-      const response = await fetch(`${API_URL}/todos/parse`, {
+      const parsed = await call("/todos/parse", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeader() },
-        body: JSON.stringify({ text: sentence, today: localDate() }),
+        body: { text: sentence, today: localDate() },
       });
-      if (!response.ok)
-        throw new Error(await errorMessage(response, "Could not read that sentence"));
-      const parsed = await response.json();
       setDescription(parsed.description);
       setDueDate(parsed.due_date || "");
       setPriority(parsed.priority);
@@ -60,17 +57,11 @@ const InputTodo = ({ getTodos, todos }) => {
       setError("Description must be at least 3 characters long.");
       return;
     }
+    setSaving(true);
     try {
-      const body = { description, due_date: dueDate, priority, category, recurrence };
-      const response = await fetch(`${API_URL}/todos`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...authHeader(),
-        },
-        body: JSON.stringify(body),
-      });
-      if (!response.ok) throw new Error(await errorMessage(response, "Failed to add todo"));
+      await mutate(
+        createOp(fieldsOf({ description, due_date: dueDate, priority, category, recurrence }))
+      );
       setDescription("");
       setDueDate("");
       setPriority("Low");
@@ -78,9 +69,10 @@ const InputTodo = ({ getTodos, todos }) => {
       setRecurrence("none");
       setFormKey((key) => key + 1);
       setError("");
-      getTodos();
     } catch (err) {
       setError(err.message || "An error occurred. Please try again.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -106,7 +98,7 @@ const InputTodo = ({ getTodos, todos }) => {
           placeholder="Add a new todo"
           aria-label="New todo description"
         />
-        <Button type="submit" className="shrink-0">
+        <Button type="submit" className="shrink-0" disabled={saving}>
           Add
         </Button>
       </form>

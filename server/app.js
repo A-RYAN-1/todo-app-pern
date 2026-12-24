@@ -11,6 +11,7 @@ const { JWT_SECRET, JWT_EXPIRES_IN, CORS_ORIGIN } = config;
 const {
   validateCredentials,
   validateTodo,
+  validateClientId,
   validateSubtask,
   validateSubtaskPatch,
   validateOrder,
@@ -22,6 +23,7 @@ const { docsRouter } = require("./docs");
 const { listsRouter } = require("./lists");
 const { parseText } = require("./nlparse");
 const { nextDueDate } = require("./recurrence");
+const { mergeEdit } = require("./merge");
 const { createGemini } = require("./nlparse/gemini");
 const { createQuota } = require("./nlparse/quota");
 const { isRealDate } = require("./validation");
@@ -218,9 +220,11 @@ function createApp({
   app.post("/todos", authenticate, async (req, res) => {
     const { error, value } = validateTodo(req.body);
     if (error) return fail(res, 400, error);
+    const clientId = validateClientId(req.body.client_id);
+    if (clientId.error) return fail(res, 400, clientId.error);
     try {
       const result = await pool.query(
-        "INSERT INTO todo (user_id, description, due_date, priority, category, completed, recurrence, position) VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT COALESCE(MAX(position), 0) + 1 FROM todo WHERE user_id = $1 AND parent_id IS NULL AND list_id IS NULL)) RETURNING *",
+        "INSERT INTO todo (user_id, description, due_date, priority, category, completed, recurrence, client_id, position) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, (SELECT COALESCE(MAX(position), 0) + 1 FROM todo WHERE user_id = $1 AND parent_id IS NULL AND list_id IS NULL)) ON CONFLICT (user_id, client_id) DO NOTHING RETURNING *",
         [
           req.user.id,
           value.description,
@@ -229,9 +233,17 @@ function createApp({
           value.category,
           value.completed,
           value.recurrence,
+          clientId.value,
         ]
       );
-      res.status(201).json(result.rows[0]);
+      if (result.rows.length > 0) return res.status(201).json(result.rows[0]);
+      // Sent before: answer with the todo that first request made.
+      const existing = await pool.query(
+        "SELECT * FROM todo WHERE user_id = $1 AND client_id = $2 AND list_id IS NULL",
+        [req.user.id, clientId.value]
+      );
+      if (existing.rows.length === 0) return fail(res, 409, "client_id is already used");
+      res.json(existing.rows[0]);
     } catch (err) {
       return serverError(req, res, err, "create todo failed");
     }
@@ -301,19 +313,26 @@ function createApp({
   app.put("/todos/:id", authenticate, async (req, res) => {
     const id = parseId(req.params.id);
     if (!id) return fail(res, 400, "Invalid todo id");
-    const { error, value } = validateTodo(req.body);
+    const { error, value: sent } = validateTodo(req.body);
     if (error) return fail(res, 400, error);
+    // Optional: the values the edit started from, so a stale copy cannot undo changes it never saw.
+    const base = req.body.base === undefined ? null : validateTodo(req.body.base);
+    if (base && base.error) return fail(res, 400, `base: ${base.error}`);
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
       const before = await client.query(
-        "SELECT completed FROM todo WHERE todo_id = $1 AND user_id = $2 AND parent_id IS NULL AND list_id IS NULL FOR UPDATE",
+        "SELECT description, due_date, priority, category, completed, recurrence FROM todo WHERE todo_id = $1 AND user_id = $2 AND parent_id IS NULL AND list_id IS NULL FOR UPDATE",
         [id, req.user.id]
       );
       if (before.rows.length === 0) {
         await client.query("ROLLBACK");
         return fail(res, 404, "Todo not found");
       }
+      const current = before.rows[0];
+      const { merged: value, replaced } = base
+        ? mergeEdit({ current, base: base.value, sent })
+        : { merged: sent, replaced: {} };
       const result = await client.query(
         "UPDATE todo SET description = $1, due_date = $2, priority = $3, category = $4, completed = $5, recurrence = $6 WHERE todo_id = $7 AND user_id = $8 AND parent_id IS NULL AND list_id IS NULL RETURNING *",
         [
@@ -331,7 +350,7 @@ function createApp({
       let next = null;
       // Ticking a repeating todo done creates the next one, unless an identical
       // open one already exists (untick and tick again must not pile them up).
-      if (value.recurrence && value.completed && !before.rows[0].completed) {
+      if (value.recurrence && value.completed && !current.completed) {
         const nextDue = nextDueDate(value.due_date, value.recurrence);
         const created = await client.query(
           `INSERT INTO todo (user_id, description, due_date, priority, category, completed, recurrence, position)
@@ -354,7 +373,11 @@ function createApp({
         next = created.rows[0] || null;
       }
       await client.query("COMMIT");
-      res.json(next ? { ...todo, next } : todo);
+      res.json({
+        ...todo,
+        ...(next && { next }),
+        ...(Object.keys(replaced).length > 0 && { replaced }),
+      });
     } catch (err) {
       await client.query("ROLLBACK");
       return serverError(req, res, err, "update todo failed");

@@ -48,3 +48,8 @@ CREATE TABLE IF NOT EXISTS todo_list_member (
 );
 ALTER TABLE todo ADD COLUMN IF NOT EXISTS list_id INTEGER REFERENCES todo_list(list_id) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS todo_list_idx ON todo (list_id);
+
+-- Added with offline use. Safe to run again.
+-- client_id is made on the device, so a create that is sent twice (the first answer was lost) adds one row.
+ALTER TABLE todo ADD COLUMN IF NOT EXISTS client_id UUID;
+CREATE UNIQUE INDEX IF NOT EXISTS todo_client_idx ON todo (user_id, client_id);

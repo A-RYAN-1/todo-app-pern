@@ -20,9 +20,18 @@ export function localDate(now = new Date()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+// fetch, with a message a person can act on when there is no connection.
+export async function request(path, options) {
+  try {
+    return await fetch(`${API_URL}${path}`, options);
+  } catch {
+    throw new Error("This needs a connection. Try again when you are online.");
+  }
+}
+
 // One JSON call to the API as the signed-in user. Resolves with the parsed body, rejects with a message to show.
 export async function call(path, { method = "GET", body } = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await request(path, {
     method,
     headers: {
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),

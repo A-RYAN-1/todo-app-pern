@@ -1,8 +1,8 @@
-import { API_URL } from "../config";
 import { useState } from "react";
 import EditTodo from "./EditTodo";
 import Subtasks from "./Subtasks";
-import { authHeader, localDate } from "../api";
+import { call, localDate } from "../api";
+import { deleteOp, fieldsOf, updateOp } from "../sync";
 import { repeatLabel } from "../repeat";
 import { reorderIds, stepIds, progressOf } from "../order";
 import { friendlyDate } from "../lists";
@@ -10,54 +10,41 @@ import { Chip, EmptyState, IconButton, useToast } from "../ui";
 
 const PRIORITY_DOT = { High: "bg-danger", Medium: "bg-warn", Low: "bg-info" };
 
-const ListTodos = ({ todos, allTodos, getTodos, canReorder = false, emptyTitle, emptyHint }) => {
+const ListTodos = ({
+  todos,
+  allTodos,
+  getTodos,
+  mutate,
+  offline = false,
+  canReorder = false,
+  emptyTitle,
+  emptyHint,
+}) => {
   const [editingTodoId, setEditingTodoId] = useState(null);
   const [draggedId, setDraggedId] = useState(null);
   const toast = useToast();
   const today = localDate();
 
-  const send = async (url, options, failure) => {
+  const saveOrder = async (ids) => {
+    if (!ids) return;
     try {
-      const response = await fetch(`${API_URL}${url}`, options);
-      if (!response.ok) throw new Error(failure);
+      await call("/todos/order", { method: "PUT", body: { ids } });
       getTodos();
     } catch (err) {
-      toast(err.message || failure);
+      toast(err.message);
     }
   };
 
-  const saveOrder = (ids) => {
-    if (!ids) return;
-    send(
-      "/todos/order",
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", ...authHeader() },
-        body: JSON.stringify({ ids }),
-      },
-      "Could not save the order"
-    );
-  };
+  const apply = (op) => mutate(op).catch((err) => toast(err.message));
 
   const drop = (targetId) => {
     saveOrder(reorderIds(todos, draggedId, targetId));
     setDraggedId(null);
   };
 
-  const deleteTodo = (id) =>
-    send(`/todos/${id}`, { method: "DELETE", headers: authHeader() }, "Could not delete the task");
-
-  const toggleComplete = (id, completed) => {
-    const todoToUpdate = todos.find((t) => t.todo_id === id);
-    send(
-      `/todos/${id}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", ...authHeader() },
-        body: JSON.stringify({ ...todoToUpdate, completed: !completed }),
-      },
-      "Could not update the task"
-    );
+  const toggleComplete = (todo) => {
+    const base = fieldsOf(todo);
+    apply(updateOp(todo.todo_id, { ...base, completed: !base.completed }, base));
   };
 
   if (todos.length === 0) {
@@ -68,7 +55,10 @@ const ListTodos = ({ todos, allTodos, getTodos, canReorder = false, emptyTitle, 
     );
   }
 
-  const editing = todos.find((t) => t.todo_id === editingTodoId);
+  // A task added offline gets its real id when it is sent, maybe while it is being edited.
+  const editing = todos.find(
+    (t) => t.todo_id === editingTodoId || `local-${t.client_id}` === editingTodoId
+  );
 
   return (
     <>
@@ -96,7 +86,7 @@ const ListTodos = ({ todos, allTodos, getTodos, canReorder = false, emptyTitle, 
                   <input
                     type="checkbox"
                     checked={todo.completed}
-                    onChange={() => toggleComplete(todo.todo_id, todo.completed)}
+                    onChange={() => toggleComplete(todo)}
                     aria-label={`Mark ${todo.description} as done`}
                     className="check"
                   />
@@ -120,6 +110,7 @@ const ListTodos = ({ todos, allTodos, getTodos, canReorder = false, emptyTitle, 
                         {todo.priority}
                       </Chip>
                     )}
+                    {todo.pending && offline && <Chip tone="warn">Not sent yet</Chip>}
                     {todo.category && <Chip>{todo.category}</Chip>}
                     {repeat && <Chip>{repeat}</Chip>}
                     {progress.total > 0 && (
@@ -155,11 +146,11 @@ const ListTodos = ({ todos, allTodos, getTodos, canReorder = false, emptyTitle, 
                     icon="trash"
                     tone="danger"
                     label={`Delete ${todo.description}`}
-                    onClick={() => deleteTodo(todo.todo_id)}
+                    onClick={() => apply(deleteOp(todo))}
                   />
                 </div>
               </div>
-              <Subtasks todo={todo} getTodos={getTodos} />
+              <Subtasks todo={todo} getTodos={getTodos} disabled={offline || todo.pending} />
             </li>
           );
         })}
@@ -168,7 +159,7 @@ const ListTodos = ({ todos, allTodos, getTodos, canReorder = false, emptyTitle, 
         <EditTodo
           todo={editing}
           todos={allTodos}
-          getTodos={getTodos}
+          mutate={mutate}
           setEditingTodoId={setEditingTodoId}
         />
       )}
