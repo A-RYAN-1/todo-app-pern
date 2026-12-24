@@ -100,11 +100,14 @@ Things to try in the first two minutes:
     <td colspan="2"><img src="docs/images/shared-list.png" alt="A shared list called Offsite planning in the sidebar under Shared, opened as its owner: two tasks, one added by the owner and one by the invited editor, and a People button"><p align="center"><sub>A shared list: the owner and an invited editor both add tasks, each card says who added it (<a href="#features">features</a>)</sub></p></td>
   </tr>
   <tr>
+    <td colspan="2"><img src="docs/images/offline.png" alt="The list opened without a network: a banner says you are offline and how many changes are saved on this device, above the add form and the saved tasks"><p align="center"><sub>Offline: the saved list, with a change waiting to be sent (<a href="#features">features</a>)</sub></p></td>
+  </tr>
+  <tr>
     <td colspan="2"><img src="docs/images/api-docs.png" alt="Swagger UI at /docs listing the API routes grouped as Auth, Todos and Data, with an Authorize button for the token"><p align="center"><sub>Swagger UI at <code>/docs</code>, built from <code>/openapi.json</code> (<a href="#api-reference">API reference</a>)</sub></p></td>
   </tr>
 </table>
 
-<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The shared list was taken on 2026-12-08 the same way, with a second demo account as the editor; the list was deleted straight after. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet.</sub>
+<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The shared list was taken on 2026-12-08 the same way, with a second demo account as the editor; the list was deleted straight after. The offline picture was taken on 2026-12-24 with the network switched off; its waiting task was never sent. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet.</sub>
 
 ## Features
 
@@ -373,7 +376,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): Render's free service s
 - Rate limiting covers login and register only, and counts per IP address.
 - Reminders are in the page: a browser notification needs the site open in a tab, and there is no email or phone push. A repeating task is created when you tick it, so a task nobody ticks does not repeat. A monthly task clamps to a shorter month and stays on the clamped day afterwards (31 Jan, 28 Feb, 28 Mar).
 - Subtasks are one level deep, are not exported or imported, and have no due date, priority or reordering in the page (the API can reorder them with `parent_id`). Dragging a card does not work on a touch screen; the up and down buttons do.
-- Offline use covers your own tasks. Subtasks, ordering, shared lists, reminders, Fill form, import and export need a connection. The first visit and sign-in need one too. If the login expired while you were offline, the changes wait on the device until you sign in again. Without storage (some private windows) unsent changes last only until the tab closes.
+- Offline use was checked on the live site on 2026-12-24 in desktop Chrome with the demo account: open without a network, add once, conflict note, axe 0 violations at 390 and 1440 px. Not checked: Safari, Firefox or a real phone. It covers your own tasks. Subtasks, ordering, shared lists, reminders, Fill form, import and export need a connection. The first visit and sign-in need one too. If the login expired while you were offline, the changes wait on the device until you sign in again. Without storage (some private windows) unsent changes last only until the tab closes.
 - The order is last write wins: two tabs that reorder at the same time end with whichever request arrived last.
 - Subtasks and ordering were checked on the live site with the demo account on 2026-11-23 (add, tick, 1/3 badge, move up, drag, order kept after a new login); the test data was removed afterwards. Not checked: a phone, a slow connection, or two people using one account.
 - Shared lists: invite is by username because accounts have no email, so the owner must know it exactly. Shared todos have no subtasks, repeats, order or text edit, and they are not in the export, the reminders or the smart lists. Two people editing one task at once end with whichever request arrived last. Checked on the live API on 2026-12-08 with two accounts (read as a non-member 404, viewer write 403, promote, editor add 201, revoke then 404, delete); the lists were removed afterwards. Not checked live: more than two people, a phone, a slow connection.
