@@ -72,6 +72,15 @@ function validateTodo(body) {
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Optional id made by the client, so that a repeated create can be recognised.
+function validateClientId(raw) {
+  if (isBlank(raw)) return { value: null };
+  if (typeof raw !== "string" || !UUID.test(raw)) return { error: "client_id must be a UUID" };
+  return { value: raw.toLowerCase() };
+}
+
 const MAX_SUBTASKS = 50;
 const MAX_ORDER = 500;
 const MAX_ID = 999999999;
@@ -158,6 +167,7 @@ function parseId(raw) {
 module.exports = {
   validateCredentials,
   validateTodo,
+  validateClientId,
   validateSubtask,
   validateSubtaskPatch,
   validateOrder,

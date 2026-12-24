@@ -601,12 +601,35 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TodoInput"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TodoInput"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "client_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
         },
         "responses": {
+          "200": {
+            "description": "Already created by an earlier request with this client_id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Todo"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Created",
             "content": {
@@ -622,8 +645,19 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "description": "The client_id is already used by a todo that is not a personal one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "description": "Send a client_id to make a retry safe: the same id again answers 200 with the todo the first request made."
       }
     },
     "/todos/parse": {
@@ -764,7 +798,7 @@
       "put": {
         "tags": ["Todos"],
         "summary": "Replace the editable fields of one of your todos",
-        "description": "Ticking a repeating todo done also creates the next one and returns it as `next`.",
+        "description": "Ticking a repeating todo done also creates the next one and returns it as `next`. With `base` (the values the edit started from) only the fields that differ from it are written; `replaced` then holds newer values this edit overwrote.",
         "security": [
           {
             "bearer": []
@@ -780,7 +814,19 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TodoInput"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/TodoInput"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "base": {
+                        "$ref": "#/components/schemas/TodoInput"
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -800,6 +846,10 @@
                       "properties": {
                         "next": {
                           "$ref": "#/components/schemas/Todo"
+                        },
+                        "replaced": {
+                          "type": "object",
+                          "description": "Only when this edit overwrote a change made since `base`: the overwritten values by field."
                         }
                       }
                     }

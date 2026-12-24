@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { API_URL } from "../config";
-import { authHeader, errorMessage } from "../api";
+import { call } from "../api";
 import { Button, IconButton, inputClass } from "../ui";
 
-const Subtasks = ({ todo, getTodos }) => {
+const Subtasks = ({ todo, getTodos, disabled = false }) => {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
@@ -12,12 +11,7 @@ const Subtasks = ({ todo, getTodos }) => {
   const send = async (url, method, body) => {
     setError("");
     try {
-      const response = await fetch(`${API_URL}${url}`, {
-        method,
-        headers: { "Content-Type": "application/json", ...authHeader() },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      if (!response.ok) throw new Error(await errorMessage(response, "Could not save the subtask"));
+      await call(url, { method, body });
       return true;
     } catch (err) {
       setError(err.message);
@@ -56,6 +50,7 @@ const Subtasks = ({ todo, getTodos }) => {
                   type="checkbox"
                   checked={subtask.completed}
                   onChange={() => toggle(subtask)}
+                  disabled={disabled}
                   aria-label={`Mark ${subtask.description} as done`}
                   className="check"
                 />
@@ -69,12 +64,13 @@ const Subtasks = ({ todo, getTodos }) => {
                 icon="close"
                 label={`Delete subtask ${subtask.description}`}
                 onClick={() => remove(subtask)}
+                disabled={disabled}
               />
             </li>
           ))}
         </ul>
       )}
-      {subtasks.length === 0 && !adding ? (
+      {disabled ? null : subtasks.length === 0 && !adding ? (
         <Button
           tone="quiet"
           className="-ml-3 text-muted"

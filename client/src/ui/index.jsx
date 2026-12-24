@@ -76,16 +76,21 @@ export const ErrorState = ({ message, onRetry }) => (
 // A panel that slides up from the bottom on a phone and in from the right on a wide screen.
 export const Sheet = ({ title, onClose, children }) => {
   const panel = useRef(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  // Once per opening: running again on a re-render would take the focus out of the field being typed in.
   useEffect(() => {
     const previous = document.activeElement;
     panel.current?.focus();
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const onKey = (e) => e.key === "Escape" && close.current();
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center md:items-stretch md:justify-end">
       <div className="absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden="true" />
