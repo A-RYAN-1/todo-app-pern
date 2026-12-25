@@ -53,3 +53,21 @@ CREATE INDEX IF NOT EXISTS todo_list_idx ON todo (list_id);
 -- client_id is made on the device, so a create that is sent twice (the first answer was lost) adds one row.
 ALTER TABLE todo ADD COLUMN IF NOT EXISTS client_id UUID;
 CREATE UNIQUE INDEX IF NOT EXISTS todo_client_idx ON todo (user_id, client_id);
+
+-- Added with push reminders. Safe to run again.
+CREATE TABLE IF NOT EXISTS push_subscription (
+    subscription_id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    time_zone TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- What has been sent, so a task is pushed once a day to each device.
+CREATE TABLE IF NOT EXISTS push_sent (
+    subscription_id INTEGER NOT NULL REFERENCES push_subscription(subscription_id) ON DELETE CASCADE,
+    todo_id INTEGER NOT NULL REFERENCES todo(todo_id) ON DELETE CASCADE,
+    day DATE NOT NULL,
+    PRIMARY KEY (subscription_id, todo_id, day)
+);

@@ -151,6 +151,7 @@ export const AccountSheet = ({
   user,
   theme,
   waiting,
+  push,
   onTheme,
   onExport,
   onImport,
@@ -174,6 +175,28 @@ export const AccountSheet = ({
         </Button>
       ))}
     </div>
+    {push && push.state !== "unavailable" && (
+      <div className="mb-5">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
+          Reminders on this device
+        </p>
+        {push.state === "blocked" ? (
+          <p className="text-sm text-muted">
+            Notifications are blocked for this site. Allow them in the browser to get reminders.
+          </p>
+        ) : (
+          <>
+            <Button tone="outline" className="w-full" disabled={push.busy} onClick={push.toggle}>
+              {push.state === "on" ? "Turn off reminders" : "Turn on reminders"}
+            </Button>
+            <p className="mt-2 text-xs text-muted">
+              {push.state === "on" ? "On. " : ""}Due and overdue tasks notify this device from 8 in
+              the morning, even with the app closed.
+            </p>
+          </>
+        )}
+      </div>
+    )}
     <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Your data</p>
     <div className="mb-5 space-y-1">
       <button

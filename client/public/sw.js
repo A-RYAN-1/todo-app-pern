@@ -42,3 +42,29 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith(caches.match(request).then((kept) => kept || fetch(request)));
 });
+
+// Reminders sent by the API (server/push.js).
+self.addEventListener("push", (event) => {
+  const { title, body, taskId } = event.data.json();
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag: `task-${taskId}`,
+      icon: "/favicon.ico",
+      data: { taskId },
+    })
+  );
+});
+
+// Opens the task in the tab that is already there, or in a new one.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const { taskId } = event.notification.data;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window" }).then((tabs) => {
+      if (tabs.length === 0) return self.clients.openWindow(`/?task=${taskId}`);
+      tabs[0].postMessage({ openTask: taskId });
+      return tabs[0].focus();
+    })
+  );
+});
