@@ -1,0 +1,12 @@
+# Deploy from this folder: npx wrangler deploy
+# The secret, once: npx wrangler secret put CRON_SECRET
+name = "todo-push-scheduler"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[triggers]
+crons = ["7 * * * *"]
+
+[vars]
+RUN_URL = "https://todo-app-pern-api.onrender.com/push/run"
