@@ -41,7 +41,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-24 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks, your own order, shared lists and offline use</sub></p>
+<p align="center"><sub>Last updated: 2026-12-25 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks, your own order, shared lists and offline use</sub></p>
 
 ---
 
@@ -74,7 +74,7 @@ Open **https://todo-app-pern-gamma.vercel.app** and sign in:
 |---|---|
 | `demo` | `demo-pass-123` |
 
-This is a public demo account; anything you add there is visible to other visitors, so use your own account (Register on the login page) for anything else. The API runs on Render's free tier and sleeps when idle: the first request after a quiet period takes up to a minute.
+This is a public demo account; anything you add there is visible to other visitors, so use your own account (Register on the login page) for anything else. The API runs on Render's free tier and sleeps when idle: the first request after a quiet period takes up to a minute. The page starts waking it as soon as it opens, and the sign-in form says when it is waiting and carries on by itself once the API answers.
 
 Things to try in the first two minutes:
 
@@ -255,7 +255,7 @@ Every route except `/health`, `/register` and `/login` needs the token from `/lo
 
 | Area | What is in place |
 |---|---|
-| Tests | 87 server tests (validation, repeated creates and the merge of old edits, the rule parser, model-answer checks, quota, the Gemini client, evaluation scoring, date arithmetic for repeating tasks, and API tests against Postgres: subtasks, manual order and the migration, auth, validation, per-user isolation, import rollback, repeat-once on ticking, reminder buckets, rate limit, health) and 67 client tests (offline reload, queue, lost answers, conflicts, logout, subtasks, moving todos, the order helpers, login errors, token storage, ticking a task, expired token, categories, Fill form, the Reminders panel, the repeat choice and badge). All passing on 2026-11-13. |
+| Tests | 87 server tests (validation, repeated creates and the merge of old edits, the rule parser, model-answer checks, quota, the Gemini client, evaluation scoring, date arithmetic for repeating tasks, and API tests against Postgres: subtasks, manual order and the migration, auth, validation, per-user isolation, import rollback, repeat-once on ticking, reminder buckets, rate limit, health) and 73 client tests (signing in while the API wakes, offline reload, queue, lost answers, conflicts, logout, subtasks, moving todos, the order helpers, login errors, token storage, ticking a task, expired token, categories, Fill form, the Reminders panel, the repeat choice and badge). Client tests all passing on 2026-12-25. |
 | CI | GitHub Actions on every push and pull request: ESLint, Prettier, migrations, tests (including the check that `server/openapi.json` is valid OpenAPI 3 and matches the served routes) and `npm audit` for the API; ESLint, Prettier, tests, build and `npm audit` for the client. |
 | Monitoring | An uptime workflow requests `/health` and the client every 30 minutes; a failure emails the repository owner. |
 | Security | Passwords hashed with bcrypt, tokens expire, helmet headers, CORS limited to the client origin, login and register rate limited, every query parameterised and scoped to the user, secrets only from the environment. `npm audit` for production dependencies: 0 vulnerabilities on 2026-10-17 (server and client). |
