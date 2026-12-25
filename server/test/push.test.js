@@ -23,11 +23,16 @@ const sender = {
 const app = createApp({ authLimit: 1000, sender, cronSecret: "cron-secret" });
 const name = `push_${Date.now().toString(36)}`;
 const endpoint = `https://fcm.googleapis.com/fcm/send/${name}`;
+// Etc zones are named backwards: "Etc/GMT+5" is five hours behind UTC.
+const noonZone = () => {
+  const behind = new Date().getUTCHours() - 12;
+  return `Etc/GMT${behind < 0 ? "-" : "+"}${Math.abs(behind)}`;
+};
 const subscription = {
   endpoint,
   keys: { p256dh: "p".repeat(80), auth: "a".repeat(22) },
-  // A zone where it is always 8 or later: UTC+14 or UTC-10, whichever fits now.
-  timeZone: new Date().getUTCHours() >= 18 ? "Etc/GMT+10" : "Etc/GMT-14",
+  // A zone where it is about noon now, whenever the test runs.
+  timeZone: noonZone(),
 };
 const dayIn = (timeZone, shift = 0) =>
   new Intl.DateTimeFormat("en-CA", { timeZone }).format(Date.now() + shift * 86400000);
