@@ -1648,6 +1648,134 @@
           }
         }
       }
+    },
+    "/push/key": {
+      "get": {
+        "summary": "Public key a browser subscribes with",
+        "tags": ["reminders"],
+        "responses": {
+          "200": {
+            "description": "The key"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "503": {
+            "description": "Push is not configured"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/push/subscriptions": {
+      "post": {
+        "summary": "Turn reminders on for this device",
+        "tags": ["reminders"],
+        "responses": {
+          "201": {
+            "description": "Saved"
+          },
+          "400": {
+            "description": "Unsupported push service, keys or time zone"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "503": {
+            "description": "Push is not configured"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["endpoint", "keys", "timeZone"],
+                "properties": {
+                  "endpoint": {
+                    "type": "string"
+                  },
+                  "keys": {
+                    "type": "object",
+                    "properties": {
+                      "p256dh": {
+                        "type": "string"
+                      },
+                      "auth": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Turn reminders off for this device",
+        "tags": ["reminders"],
+        "responses": {
+          "200": {
+            "description": "Removed"
+          },
+          "401": {
+            "description": "Not signed in"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["endpoint"],
+                "properties": {
+                  "endpoint": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/push/run": {
+      "post": {
+        "summary": "Send what is due (scheduler only, Authorization: Bearer CRON_SECRET)",
+        "tags": ["reminders"],
+        "responses": {
+          "200": {
+            "description": "Counts of sent, removed and failed"
+          },
+          "401": {
+            "description": "Wrong secret"
+          },
+          "503": {
+            "description": "Push is not configured"
+          }
+        },
+        "security": []
+      }
     }
   }
 }

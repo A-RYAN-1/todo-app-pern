@@ -10,6 +10,7 @@ import SharedList, { NewListSheet } from "./components/SharedList";
 import SyncStatus from "./components/SyncStatus";
 import { USER_KEY, clearStore, signedInUser } from "./sync";
 import { useTodoSync } from "./useTodoSync";
+import { turnOff, usePush } from "./push";
 import { applyTheme, getTheme } from "./theme";
 import { ErrorState, Sheet, Skeleton, ToastProvider } from "./ui";
 
@@ -49,11 +50,31 @@ const Home = ({ user, onSignOut }) => {
   const [sheet, setSheet] = useState(null);
   const [notice, setNotice] = useState("");
   const [theme, setTheme] = useState(getTheme);
+  // The task a reminder was about: from the address when the app was closed, from the worker when open.
+  const [openTask, setOpenTask] = useState(
+    () => Number(new URLSearchParams(window.location.search).get("task")) || null
+  );
+  const push = usePush(user, setNotice);
   // An expired login keeps the saved list and waiting changes for the next sign-in; Logout removes them.
   const sync = useTodoSync(user, onSignOut);
   const { todos, loaded, loadError, offline, waiting, mutate, refresh: getTodos } = sync;
 
-  const logout = () => {
+  useEffect(() => {
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    const onMessage = (event) => {
+      if (!event.data?.openTask) return;
+      setView("all");
+      setSearchTerm("");
+      setPriorityFilter("All");
+      setOpenTask(event.data.openTask);
+    };
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker?.removeEventListener("message", onMessage);
+  }, []);
+
+  const logout = async () => {
+    // Whoever uses this browser next must not get these reminders.
+    if (push.state === "on") await turnOff().catch(() => {});
     clearStore(user);
     onSignOut();
   };
@@ -215,7 +236,7 @@ const Home = ({ user, onSignOut }) => {
                 onDismiss={sync.dismissNote}
               />
               {loaded && !offline && (
-                <Reminders todos={todos} onOpenOverdue={() => pick("overdue")} />
+                <Reminders todos={todos} push={push} onOpenOverdue={() => pick("overdue")} />
               )}
               <InputTodo mutate={mutate} todos={todos} />
               {!loaded && loadError ? (
@@ -231,6 +252,8 @@ const Home = ({ user, onSignOut }) => {
                   todos={filteredTodos}
                   allTodos={todos}
                   getTodos={getTodos}
+                  openTask={openTask}
+                  onOpened={() => setOpenTask(null)}
                   mutate={mutate}
                   offline={offline}
                   canReorder={!filtering && !offline && waiting === 0}
@@ -279,6 +302,7 @@ const Home = ({ user, onSignOut }) => {
             applyTheme(choice);
             setTheme(choice);
           }}
+          push={push}
           onExport={exportTodos}
           onImport={importTodos}
           waiting={waiting}

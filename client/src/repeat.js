@@ -20,10 +20,3 @@ export function normalizeReminders(data) {
     tomorrow: list(data && data.tomorrow),
   };
 }
-
-// Browser notifications are sent once per todo per day. `seen` is the list of
-// todo ids already notified today; returns the todos to notify now.
-export function toNotify(reminders, seen) {
-  const already = new Set(seen);
-  return [...reminders.overdue, ...reminders.today].filter((todo) => !already.has(todo.todo_id));
-}

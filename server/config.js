@@ -24,4 +24,7 @@ module.exports = {
   NL_DAILY_USER_LIMIT: Number(process.env.NL_DAILY_USER_LIMIT) || 30,
   NL_DAILY_TOTAL_LIMIT: Number(process.env.NL_DAILY_TOTAL_LIMIT) || 300,
   DATABASE_SSL: process.env.DATABASE_SSL === "true",
+  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || "",
+  VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY || "",
+  CRON_SECRET: process.env.CRON_SECRET || "",
 };

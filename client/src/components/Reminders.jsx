@@ -1,30 +1,9 @@
 import { API_URL } from "../config";
 import { useEffect, useState } from "react";
 import { authHeader, localDate } from "../api";
-import { normalizeReminders, toNotify } from "../repeat";
+import { normalizeReminders } from "../repeat";
 import Icon from "./Icon";
 import { Button } from "../ui";
-
-const NOTIFIED_KEY = "todo-notified";
-const notificationsSupported = () => typeof window !== "undefined" && "Notification" in window;
-
-// Ids already notified today, kept in this browser only.
-function readNotified(day) {
-  try {
-    const stored = JSON.parse(localStorage.getItem(NOTIFIED_KEY) || "null");
-    return stored && stored.day === day && Array.isArray(stored.ids) ? stored.ids : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeNotified(day, ids) {
-  try {
-    localStorage.setItem(NOTIFIED_KEY, JSON.stringify({ day, ids }));
-  } catch {
-    // storage unavailable: the worst case is a repeated notification
-  }
-}
 
 const Group = ({ title, todos, tone }) =>
   todos.length === 0 ? null : (
@@ -37,12 +16,9 @@ const Group = ({ title, todos, tone }) =>
   );
 
 // Overdue, due today and due tomorrow, worked out by the server from the user's own date.
-// Browser notifications are opt-in and sent once a day. `onOpenOverdue` jumps to the Overdue list.
-const Reminders = ({ todos, onOpenOverdue }) => {
+// Reminders on the device are opt-in (src/push.js). `onOpenOverdue` jumps to the Overdue list.
+const Reminders = ({ todos, push, onOpenOverdue }) => {
   const [reminders, setReminders] = useState(normalizeReminders(null));
-  const [permission, setPermission] = useState(
-    notificationsSupported() ? Notification.permission : "denied"
-  );
 
   useEffect(() => {
     let cancelled = false;
@@ -56,16 +32,6 @@ const Reminders = ({ todos, onOpenOverdue }) => {
         const data = normalizeReminders(await response.json());
         if (cancelled) return;
         setReminders(data);
-        if (notificationsSupported() && Notification.permission === "granted") {
-          const seen = readNotified(day);
-          const fresh = toNotify(data, seen);
-          fresh.forEach((todo) => {
-            new Notification(`Todo reminder: ${todo.description}`, {
-              body: `Due ${todo.due_date} | Priority ${todo.priority}`,
-            });
-          });
-          if (fresh.length) writeNotified(day, [...seen, ...fresh.map((t) => t.todo_id)]);
-        }
       } catch {
         // reminders are a convenience; the list itself still works
       }
@@ -75,11 +41,8 @@ const Reminders = ({ todos, onOpenOverdue }) => {
     };
   }, [todos]);
 
-  const turnOn = async () => setPermission(await Notification.requestPermission());
-
   const total = reminders.overdue.length + reminders.today.length + reminders.tomorrow.length;
-  const canAsk = notificationsSupported() && permission === "default";
-  if (total === 0 && !canAsk) return null;
+  if (total === 0) return null;
 
   return (
     <section
@@ -89,15 +52,11 @@ const Reminders = ({ todos, onOpenOverdue }) => {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="flex min-w-0 gap-3 py-2">
           <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
-          {total === 0 ? (
-            <p className="text-sm text-muted">Nothing is overdue or due by tomorrow.</p>
-          ) : (
-            <ul className="space-y-1">
-              <Group title="Overdue" todos={reminders.overdue} tone="text-danger" />
-              <Group title="Due today" todos={reminders.today} tone="text-warn" />
-              <Group title="Due tomorrow" todos={reminders.tomorrow} tone="text-info" />
-            </ul>
-          )}
+          <ul className="space-y-1">
+            <Group title="Overdue" todos={reminders.overdue} tone="text-danger" />
+            <Group title="Due today" todos={reminders.today} tone="text-warn" />
+            <Group title="Due tomorrow" todos={reminders.tomorrow} tone="text-info" />
+          </ul>
         </div>
         <div className="flex shrink-0 flex-col gap-1 pl-8 sm:pl-0">
           {reminders.overdue.length > 0 && onOpenOverdue && (
@@ -105,9 +64,9 @@ const Reminders = ({ todos, onOpenOverdue }) => {
               View overdue
             </Button>
           )}
-          {canAsk && (
-            <Button tone="quiet" onClick={turnOn}>
-              Turn on browser reminders
+          {push?.state === "off" && (
+            <Button tone="quiet" disabled={push.busy} onClick={push.toggle}>
+              Remind me on this device
             </Button>
           )}
         </div>

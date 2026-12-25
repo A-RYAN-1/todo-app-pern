@@ -19,8 +19,15 @@ const ListTodos = ({
   canReorder = false,
   emptyTitle,
   emptyHint,
+  openTask = null,
+  onOpened,
 }) => {
-  const [editingTodoId, setEditingTodoId] = useState(null);
+  const [chosenId, setChosenId] = useState(null);
+  const editingTodoId = chosenId ?? openTask;
+  const setEditingTodoId = (id) => {
+    setChosenId(id);
+    if (id === null) onOpened?.();
+  };
   const [draggedId, setDraggedId] = useState(null);
   const toast = useToast();
   const today = localDate();

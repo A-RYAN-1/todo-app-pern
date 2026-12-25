@@ -21,6 +21,7 @@ const {
 const logger = require("./logger");
 const { docsRouter } = require("./docs");
 const { listsRouter } = require("./lists");
+const { pushRouter, createSender } = require("./push");
 const { parseText } = require("./nlparse");
 const { nextDueDate } = require("./recurrence");
 const { mergeEdit } = require("./merge");
@@ -40,6 +41,12 @@ function createApp({
     ? createGemini({ apiKey: config.GEMINI_API_KEY, model: config.GEMINI_MODEL })
     : null,
   quota = createQuota({ perUser: config.NL_DAILY_USER_LIMIT, total: config.NL_DAILY_TOTAL_LIMIT }),
+  sender = createSender({
+    publicKey: config.VAPID_PUBLIC_KEY,
+    privateKey: config.VAPID_PRIVATE_KEY,
+    subject: config.CORS_ORIGIN,
+  }),
+  cronSecret = config.CRON_SECRET,
 } = {}) {
   const app = express();
   app.set("trust proxy", 1);
@@ -512,6 +519,8 @@ function createApp({
   });
 
   app.use(listsRouter({ pool, authenticate, fail, serverError }));
+
+  app.use(pushRouter({ pool, authenticate, fail, serverError, sender, cronSecret, logger }));
 
   app.use(docsRouter());
 
