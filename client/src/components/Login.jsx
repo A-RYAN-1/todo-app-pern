@@ -1,58 +1,73 @@
-import { API_URL } from "../config";
 import { useState } from "react";
 import { errorMessage } from "../api";
+import { fetchWhenAwake } from "../wake";
 import Icon from "./Icon";
 import { Button, inputClass } from "../ui";
+
+// Past this, a sign-in is slow enough that the person should be told why.
+const SLOW_MS = 3000;
 
 const Login = ({ login }) => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [waking, setWaking] = useState(false);
 
-  const onSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      const response = await fetch(`${API_URL}/login`, {
+  const post = (path) =>
+    fetchWhenAwake(
+      path,
+      {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
-      });
-      if (!response.ok) throw new Error(await errorMessage(response, "Login failed"));
-      const data = await response.json();
-      login(username, data.token);
+      },
+      () => setWaking(true)
+    );
+
+  // Runs one sign-in attempt: the buttons are held, and a slow server is explained.
+  const attempt = async (work, fallback) => {
+    setError("");
+    setBusy(true);
+    const slow = setTimeout(() => setWaking(true), SLOW_MS);
+    try {
+      await work();
     } catch (err) {
-      setError(err.message || "An error occurred. Please try again.");
+      setError(err.message || fallback);
+    } finally {
+      clearTimeout(slow);
+      setBusy(false);
+      setWaking(false);
     }
   };
 
-  const handleRegister = async (e) => {
+  const onSubmit = (e) => {
+    e.preventDefault();
+    return attempt(async () => {
+      const response = await post("/login");
+      if (!response.ok) throw new Error(await errorMessage(response, "Login failed"));
+      const data = await response.json();
+      login(username, data.token);
+    }, "An error occurred. Please try again.");
+  };
+
+  const handleRegister = (e) => {
     e.preventDefault();
     if (!username || !password) {
       setError("Username and password are required for registration.");
-      return;
+      return undefined;
     }
-    try {
-      const registerResponse = await fetch(`${API_URL}/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
+    return attempt(async () => {
+      const registerResponse = await post("/register");
       if (!registerResponse.ok)
         throw new Error(await errorMessage(registerResponse, "Registration failed"));
 
-      const loginResponse = await fetch(`${API_URL}/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
+      const loginResponse = await post("/login");
       if (!loginResponse.ok) throw new Error("Login after registration failed");
       const data = await loginResponse.json();
       login(username, data.token);
-      setError("");
-    } catch (err) {
-      setError(err.message || "An error occurred during registration. Please try again.");
-    }
+    }, "An error occurred during registration. Please try again.");
   };
 
   return (
@@ -75,6 +90,9 @@ const Login = ({ login }) => {
             {error}
           </p>
         )}
+        <p role="status" className={waking ? "mb-4 rounded-xl bg-sunken px-3 py-2 text-sm" : ""}>
+          {waking && "Waking the server. It sleeps when idle, so this can take up to a minute."}
+        </p>
         <form onSubmit={onSubmit} className="space-y-3">
           <input
             type="text"
@@ -105,15 +123,16 @@ const Login = ({ login }) => {
               {showPassword ? "Hide" : "Show"}
             </button>
           </div>
-          <Button type="submit" className="w-full">
-            Login
+          <Button type="submit" className="w-full" disabled={busy}>
+            {busy ? "Signing in..." : "Login"}
           </Button>
         </form>
         <p className="mt-5 text-center text-sm text-muted">
           Don&apos;t have an account?{" "}
           <button
             type="button"
-            className="min-h-11 font-semibold text-accent underline underline-offset-2"
+            className="min-h-11 font-semibold text-accent underline underline-offset-2 disabled:opacity-50"
+            disabled={busy}
             onClick={handleRegister}
           >
             Register
