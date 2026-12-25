@@ -103,11 +103,14 @@ Things to try in the first two minutes:
     <td colspan="2"><img src="docs/images/offline.png" alt="The list opened without a network: a banner says you are offline and how many changes are saved on this device, above the add form and the saved tasks"><p align="center"><sub>Offline: the saved list, with a change waiting to be sent (<a href="#features">features</a>)</sub></p></td>
   </tr>
   <tr>
+    <td colspan="2"><img src="docs/images/reminders.png" alt="The account sheet with Reminders on this device turned on, above the export and import buttons"><p align="center"><sub>Reminders on this device, turned on from the account sheet (<a href="#features">features</a>)</sub></p></td>
+  </tr>
+  <tr>
     <td colspan="2"><img src="docs/images/api-docs.png" alt="Swagger UI at /docs listing the API routes grouped as Auth, Todos and Data, with an Authorize button for the token"><p align="center"><sub>Swagger UI at <code>/docs</code>, built from <code>/openapi.json</code> (<a href="#api-reference">API reference</a>)</sub></p></td>
   </tr>
 </table>
 
-<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The shared list was taken on 2026-12-08 the same way, with a second demo account as the editor; the list was deleted straight after. The offline picture was taken on 2026-12-24 with the network switched off; its waiting task was never sent. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet.</sub>
+<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The shared list was taken on 2026-12-08 the same way, with a second demo account as the editor; the list was deleted straight after. The offline picture was taken on 2026-12-24 with the network switched off; its waiting task was never sent. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet. The reminders picture was taken on 2026-12-25; reminders were turned off again straight after.</sub>
 
 ## Features
 
@@ -124,7 +127,7 @@ Things to try in the first two minutes:
 - **Subtasks**: a todo can have up to 50 subtasks, each with its own done box; the todo shows how many are done (`1/3 subtasks`) and the API returns the same count as `progress`. A subtask cannot have subtasks of its own. Deleting a todo deletes its subtasks in the same statement.
 - **Your own order**: put the todos in the order you want with the up and down buttons or by dragging a card onto another. The order is stored per user, so it is the same after you log in again; new todos go to the end. Ordering is switched off while a search or filter narrows the list, so a move is never ambiguous.
 - **Repeating tasks**: give a task a due date and choose daily, weekly or monthly. Ticking it done creates the next one, due one step after the date it was due (not the day you ticked it), so a weekly task ticked late does not drift. Untick and tick again and no second copy appears. A monthly task keeps its day of the month and clamps to a shorter month (31 Jan becomes 28 Feb).
-- **Reminders**: a panel at the top lists what is overdue, due today and due tomorrow, worked out by the server from your own date. You can turn on browser notifications (asked only when you press the button); each task is notified once a day, while the site is open in a tab. Overdue tasks also get a red outline and tasks due within a day a badge.
+- **Reminders**: a panel at the top lists what is overdue, due today and due tomorrow, worked out by the server from your own date. Turn on reminders for a phone or laptop (asked only when you press the button) and due and overdue tasks arrive as notifications with the site closed: from 8 in the morning your time, once a day per task, overdue ones for a week, at most five at a time. A click opens the task. Logging out turns them off for that device. Overdue tasks also get a red outline and tasks due within a day a badge.
 - **Export and import**: your todos as JSON; import is validated item by item and applied in one transaction.
 - **API docs**: an OpenAPI 3 spec at `/openapi.json` and Swagger UI at `/docs`, served by the API itself with no external scripts. A test fails when a route is added or removed without the spec changing.
 - **Operations**: `/health` checks the database, requests carry an id, logs are JSON lines.
@@ -232,6 +235,8 @@ Every route except `/health`, `/register` and `/login` needs the token from `/lo
 | `GET /todos` | Your todos in your own order, each with `subtasks` (in order) and `progress` (`{done, total}`); subtasks are not listed as todos | 200 list | 401 |
 | `POST /todos/parse` | `{ text, today }` (`today` is the caller's date, `YYYY-MM-DD`, within two days of the server's): returns `description`, `due_date`, `priority`, `category`, `source` (`model` or `rules`) and `limited`. Saves nothing | 200 | 400, 401, 429 |
 | `GET /todos/reminders?today=` | Your open todos that are overdue, due today or due tomorrow by the caller's date (`today`, `YYYY-MM-DD`, within two days of the server's): `{ overdue, today, tomorrow }` | 200 | 400, 401 |
+| `GET /push/key`, `POST` and `DELETE /push/subscriptions` | Turn web push on or off for this device | 200, 201 | 400, 401, 503 |
+| `POST /push/run` | Scheduler only (`Authorization: Bearer CRON_SECRET`): send what is due | 200 | 401, 503 |
 | `POST /todos` | Create: `description` (1-300), optional `due_date` (`YYYY-MM-DD`), `priority` (Low, Medium, High), `category` (up to 50, trimmed; any text, so it can be a custom one), `completed`, `recurrence` (`daily`, `weekly`, `monthly`, `none` or absent; needs a due date), `client_id` (a UUID made by the client: sent again, it returns the todo it already made) | 201 todo, 200 if already created | 400, 401, 409 |
 | `PUT /todos/order` | `{ ids, parent_id? }`: the ids (1 to 500, each once) take, in the order sent, the positions those ids hold now, so todos left out keep theirs. With `parent_id` the ids are the subtasks of that todo | 200 `{ordered}` | 400, 401, 404 if any id is not yours or not in that scope |
 | `POST /todos/:id/subtasks` | `{ description }` (1-300): add a subtask to one of your todos; at most 50 each, and not to a subtask | 201 subtask | 400, 401, 404 |
@@ -255,7 +260,7 @@ Every route except `/health`, `/register` and `/login` needs the token from `/lo
 
 | Area | What is in place |
 |---|---|
-| Tests | 87 server tests (validation, repeated creates and the merge of old edits, the rule parser, model-answer checks, quota, the Gemini client, evaluation scoring, date arithmetic for repeating tasks, and API tests against Postgres: subtasks, manual order and the migration, auth, validation, per-user isolation, import rollback, repeat-once on ticking, reminder buckets, rate limit, health) and 73 client tests (signing in while the API wakes, offline reload, queue, lost answers, conflicts, logout, subtasks, moving todos, the order helpers, login errors, token storage, ticking a task, expired token, categories, Fill form, the Reminders panel, the repeat choice and badge). Client tests all passing on 2026-12-25. |
+| Tests | 90 server tests (push subscriptions, one send a day and dead devices, validation, repeated creates and the merge of old edits, the rule parser, model-answer checks, quota, the Gemini client, evaluation scoring, date arithmetic for repeating tasks, and API tests against Postgres: subtasks, manual order and the migration, auth, validation, per-user isolation, import rollback, repeat-once on ticking, reminder buckets, rate limit, health) and 73 client tests (signing in while the API wakes, offline reload, queue, lost answers, conflicts, logout, subtasks, moving todos, the order helpers, login errors, token storage, ticking a task, expired token, categories, Fill form, the Reminders panel, the repeat choice and badge). Client tests all passing on 2026-12-25. |
 | CI | GitHub Actions on every push and pull request: ESLint, Prettier, migrations, tests (including the check that `server/openapi.json` is valid OpenAPI 3 and matches the served routes) and `npm audit` for the API; ESLint, Prettier, tests, build and `npm audit` for the client. |
 | Monitoring | An uptime workflow requests `/health` and the client every 30 minutes; a failure emails the repository owner. |
 | Security | Passwords hashed with bcrypt, tokens expire, helmet headers, CORS limited to the client origin, login and register rate limited, every query parameterised and scoped to the user, secrets only from the environment. `npm audit` for production dependencies: 0 vulnerabilities on 2026-10-17 (server and client). |
@@ -327,6 +332,8 @@ API (`server/.env`, template `server/.env.example`):
 | `DATABASE_URL` | Postgres connection string | `postgres://postgres:postgres@localhost:5432/todos` locally; the Neon string in production (required) |
 | `DATABASE_SSL` | `true` for hosts that require TLS | `false` locally, `true` on Neon |
 | `JWT_SECRET` | Token signing secret, 32 or more characters | Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` (required) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push key pair; without it the reminder option is hidden | `npx web-push generate-vapid-keys` |
+| `CRON_SECRET` | Secret the scheduler sends to `POST /push/run` | Any long random string; also set on the Worker in `scheduler/` |
 | `JWT_EXPIRES_IN` | Login lifetime | `7d` |
 | `PORT` | API port | `5000` |
 | `CORS_ORIGIN` | The client origin allowed to call the API | `http://localhost:3000`; the Vercel URL in production |
@@ -349,7 +356,8 @@ Everything runs on free tiers. Pushing to `main` deploys both parts.
 | Part | Host | Deploys | Variables the host needs |
 |---|---|---|---|
 | Client | Vercel Hobby, project `todo-app-pern`, root directory `client`, framework Vite | On push to `main` | `VITE_API_URL` |
-| API | Render free web service `todo-app-pern-api`, root directory `server`, Singapore | On push to `main`; build runs `npm ci && npm run migrate`, health check on `/health` | `DATABASE_URL`, `DATABASE_SSL`, `JWT_SECRET`, `CORS_ORIGIN`, `NODE_VERSION` |
+| API | Render free web service `todo-app-pern-api`, root directory `server`, Singapore | On push to `main`; build runs `npm ci && npm run migrate`, health check on `/health` | `DATABASE_URL`, `DATABASE_SSL`, `JWT_SECRET`, `CORS_ORIGIN`, `NODE_VERSION`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET` |
+| Scheduler | Cloudflare Worker `todo-push-scheduler` with an hourly cron, free plan | `npx wrangler deploy` in `scheduler/` | `RUN_URL` in `wrangler.toml`, secret `CRON_SECRET` |
 | Database | Neon free Postgres in Singapore, created through Vercel Storage | Schema applied by `npm run migrate` on every API build | none |
 
 Free-tier limits a visitor notices (checked 2026-10-17): Render's free service sleeps after 15 minutes without traffic, so the first request takes up to a minute; Neon suspends an idle database and wakes it on the next query.
@@ -374,9 +382,9 @@ Free-tier limits a visitor notices (checked 2026-10-17): Render's free service s
 - Tokens are kept in `localStorage`, so a script injected into the page could read them; there is no refresh token or "log out everywhere".
 - No password reset and no email: a forgotten password cannot be recovered.
 - Rate limiting covers login and register only, and counts per IP address.
-- Reminders are in the page: a browser notification needs the site open in a tab, and there is no email or phone push. A repeating task is created when you tick it, so a task nobody ticks does not repeat. A monthly task clamps to a shorter month and stays on the clamped day afterwards (31 Jan, 28 Feb, 28 Mar).
+- Device reminders are web push: on an iPhone the site has to be added to the home screen first, and there is no email. The sender runs hourly, so a task added after 8 is notified within the hour. A real push was received on 2026-12-25 in desktop Edge on the live app; an automated Chrome run had it accepted by the push service but showed nothing, and no phone was tried. A repeating task is created when you tick it, so a task nobody ticks does not repeat. A monthly task clamps to a shorter month and stays on the clamped day afterwards (31 Jan, 28 Feb, 28 Mar).
 - Subtasks are one level deep, are not exported or imported, and have no due date, priority or reordering in the page (the API can reorder them with `parent_id`). Dragging a card does not work on a touch screen; the up and down buttons do.
-- Offline use was checked on the live site on 2026-12-24 in desktop Chrome with the demo account: open without a network, add once, conflict note, axe 0 violations at 390 and 1440 px. Not checked: Safari, Firefox or a real phone. It covers your own tasks. Subtasks, ordering, shared lists, reminders, Fill form, import and export need a connection. The first visit and sign-in need one too. If the login expired while you were offline, the changes wait on the device until you sign in again. Without storage (some private windows) unsent changes last only until the tab closes.
+- Offline use was checked on the live site on 2026-12-24 in desktop Chrome with the demo account: open without a network, add once, conflict note, axe 0 violations at 390 and 1440 px. Not checked: Safari, Firefox or a real phone. It covers your own tasks. Subtasks, ordering, shared lists, turning reminders on or off, Fill form, import and export need a connection. The first visit and sign-in need one too. If the login expired while you were offline, the changes wait on the device until you sign in again. Without storage (some private windows) unsent changes last only until the tab closes.
 - The order is last write wins: two tabs that reorder at the same time end with whichever request arrived last.
 - Subtasks and ordering were checked on the live site with the demo account on 2026-11-23 (add, tick, 1/3 badge, move up, drag, order kept after a new login); the test data was removed afterwards. Not checked: a phone, a slow connection, or two people using one account.
 - Shared lists: invite is by username because accounts have no email, so the owner must know it exactly. Shared todos have no subtasks, repeats, order or text edit, and they are not in the export, the reminders or the smart lists. Two people editing one task at once end with whichever request arrived last. Checked on the live API on 2026-12-08 with two accounts (read as a non-member 404, viewer write 403, promote, editor add 201, revoke then 404, delete); the lists were removed afterwards. Not checked live: more than two people, a phone, a slow connection.
@@ -396,6 +404,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): Render's free service s
 - [x] Subtasks and manual ordering (2026-11-23)
 - [x] Shared lists with viewer and editor roles (2026-12-08)
 - [x] Offline use with sync (2026-12-24)
+- [x] Web push reminders (2026-12-25)
 
 ## Credits
 
