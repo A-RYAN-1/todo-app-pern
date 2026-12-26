@@ -97,7 +97,7 @@ Things to try in the first two minutes:
     <td colspan="2"><img src="docs/images/fill-form.png" alt="The add form after typing one sentence and pressing Fill form: description, due date, priority and category are filled in, with a note that the AI helper filled them and that nothing is saved until Add"><p align="center"><sub>Fill form: one sentence fills the fields, nothing is saved until Add (<a href="#features">features</a>, <a href="server/eval/README.md">evaluation</a>)</sub></p></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/shared-list.png" alt="A shared list called Offsite planning in the sidebar under Shared, opened as its owner: two tasks, one added by the owner and one by the invited editor, and a People button"><p align="center"><sub>A shared list: the owner and an invited editor both add tasks, each card says who added it (<a href="#features">features</a>)</sub></p></td>
+    <td colspan="2"><img src="docs/images/shared-list.png" alt="A shared list called Offsite planning in the sidebar under Shared, opened as an invited editor: a task with its priority, category and author, edit and delete buttons, and a People button"><p align="center"><sub>A shared list as an invited editor sees it: each card can be edited and says who added it (<a href="#features">features</a>)</sub></p></td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/offline.png" alt="The list opened without a network: a banner says you are offline and how many changes are saved on this device, above the add form and the saved tasks"><p align="center"><sub>Offline: the saved list, with a change waiting to be sent (<a href="#features">features</a>)</sub></p></td>
@@ -110,7 +110,7 @@ Things to try in the first two minutes:
   </tr>
 </table>
 
-<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The shared list was taken on 2026-12-08 the same way, with a second demo account as the editor; the list was deleted straight after. The offline picture was taken on 2026-12-24 with the network switched off; its waiting task was never sent. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet. The reminders picture was taken on 2026-12-25; reminders were turned off again straight after.</sub>
+<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The shared list was taken on 2026-12-26 the same way, signed in as a second demo account with edit access; the list was deleted straight after. The offline picture was taken on 2026-12-24 with the network switched off; its waiting task was never sent. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet. The reminders picture was taken on 2026-12-25; reminders were turned off again straight after.</sub>
 
 ## Features
 
