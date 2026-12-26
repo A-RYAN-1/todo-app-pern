@@ -372,3 +372,28 @@ test("a person can own at most 20 lists", async () => {
     .expect(400);
   assert.match(over.body.error, /at most 20/);
 });
+
+test("two people editing different fields of one task both keep their change", async () => {
+  const listId = await newList("Merge");
+  await share(listId, "editor", "editor").expect(201);
+  const path = `/lists/${listId}/todos`;
+  const made = await request(app)
+    .post(path)
+    .set(as("owner"))
+    .send({ description: "book the hall" })
+    .expect(201);
+  const base = { description: "book the hall", priority: "Low", completed: false };
+  const put = (who, change) =>
+    request(app)
+      .put(`${path}/${made.body.todo_id}`)
+      .set(as(who))
+      .send({ ...base, ...change, base })
+      .expect(200);
+  await put("owner", { priority: "High" });
+  const second = await put("editor", { description: "book the big hall" });
+  assert.equal(second.body.priority, "High");
+  assert.equal(second.body.description, "book the big hall");
+  assert.equal(second.body.replaced, undefined);
+  const third = await put("editor", { priority: "Medium" });
+  assert.equal(third.body.replaced.priority, "High");
+});

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SharedList from "./SharedList";
 
@@ -83,4 +83,23 @@ test("a failed load shows the server's message with a retry", async () => {
   show();
   expect(await screen.findByRole("alert")).toHaveTextContent("List not found");
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+test("an editor changes a task: the request carries what the edit started from", async () => {
+  globalThis.fetch.mockImplementation((url, options = {}) =>
+    options.method === "PUT"
+      ? json({ todo_id: 5, replaced: { priority: "Medium" } })
+      : json(detail("editor"))
+  );
+  show();
+  await userEvent.click(await screen.findByRole("button", { name: "Edit take out the bins" }));
+  const sheet = within(screen.getByRole("dialog"));
+  await userEvent.selectOptions(sheet.getByLabelText("Priority"), "High");
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("priority"));
+  const [url, options] = globalThis.fetch.mock.calls.find(([, o]) => o && o.method === "PUT");
+  expect(url).toMatch(/\/lists\/7\/todos\/5$/);
+  const body = JSON.parse(options.body);
+  expect(body.priority).toBe("High");
+  expect(body.base.priority).toBe("Low");
 });

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { call, localDate } from "../api";
 import { friendlyDate, canEdit } from "../lists";
+import { fieldsOf } from "../sync";
+import EditTodo from "./EditTodo";
 import Icon from "./Icon";
 import {
   Button,
@@ -14,6 +16,8 @@ import {
 } from "../ui";
 
 const PRIORITY_TONE = { High: "danger", Medium: "warn", Low: "info" };
+// How often an open list asks for what the others changed.
+export const POLL_MS = 5000;
 const ROLE_LABEL = { owner: "Owner", editor: "Can edit", viewer: "Can view" };
 
 // One shared list: its todos, and for an editor the form to add and tick them. `onChanged` tells the
@@ -26,6 +30,7 @@ const SharedList = ({ listId, onChanged, onGone }) => {
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [priority, setPriority] = useState("Low");
+  const [editingId, setEditingId] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -52,6 +57,13 @@ const SharedList = ({ listId, onChanged, onGone }) => {
     };
   }, [listId]);
 
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [load]);
+
   const act = async (work) => {
     setNotice("");
     try {
@@ -77,14 +89,20 @@ const SharedList = ({ listId, onChanged, onGone }) => {
   const editable = canEdit(detail.role);
   const today = localDate();
   const base = `/lists/${listId}`;
-  const body = (todo, patch) => ({
-    description: todo.description,
-    due_date: todo.due_date,
-    priority: todo.priority,
-    category: todo.category,
-    completed: todo.completed,
-    ...patch,
-  });
+  // `from` is what the change started from; the server keeps what others changed in other fields.
+  const save = async (todoId, fields, from) => {
+    const saved = await call(`${base}/todos/${todoId}`, {
+      method: "PUT",
+      body: { ...fields, base: from },
+    });
+    await load();
+    onChanged();
+    if (saved.replaced) {
+      const names = Object.keys(saved.replaced).map((f) => f.replace("_", " "));
+      setNotice(`Your change replaced a newer one from someone else: ${names.join(", ")}.`);
+    }
+  };
+  const editing = editable && detail.todos.find((t) => t.todo_id === editingId);
 
   const add = (e) => {
     e.preventDefault();
@@ -185,12 +203,11 @@ const SharedList = ({ listId, onChanged, onGone }) => {
                   checked={todo.completed}
                   disabled={!editable}
                   onChange={() =>
-                    act(() =>
-                      call(`${base}/todos/${todo.todo_id}`, {
-                        method: "PUT",
-                        body: body(todo, { completed: !todo.completed }),
-                      })
-                    )
+                    save(
+                      todo.todo_id,
+                      { ...fieldsOf(todo), completed: !todo.completed },
+                      fieldsOf(todo)
+                    ).catch((err) => setNotice(err.message))
                   }
                   aria-label={`Mark ${todo.description} as done`}
                 />
@@ -208,9 +225,20 @@ const SharedList = ({ listId, onChanged, onGone }) => {
                     </Chip>
                   )}
                   <Chip tone={PRIORITY_TONE[todo.priority]}>{todo.priority}</Chip>
+                  {todo.category && <Chip>{todo.category}</Chip>}
                   <Chip>by {todo.created_by}</Chip>
                 </div>
               </div>
+              {editable && (
+                <IconButton
+                  icon="edit"
+                  label={`Edit ${todo.description}`}
+                  onClick={() => {
+                    setNotice("");
+                    setEditingId(todo.todo_id);
+                  }}
+                />
+              )}
               {editable && (
                 <IconButton
                   icon="trash"
@@ -224,6 +252,16 @@ const SharedList = ({ listId, onChanged, onGone }) => {
             </li>
           ))}
         </ul>
+      )}
+      {editing && (
+        <EditTodo
+          key={editing.todo_id}
+          todo={editing}
+          todos={detail.todos}
+          noRepeat
+          mutate={(op) => save(op.id, op.fields, op.base)}
+          setEditingTodoId={setEditingId}
+        />
       )}
       {members && (
         <MembersSheet

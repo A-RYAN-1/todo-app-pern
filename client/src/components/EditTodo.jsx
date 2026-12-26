@@ -4,7 +4,8 @@ import CategorySelect from "./CategorySelect";
 import { REPEAT_OPTIONS } from "../repeat";
 import { Button, Sheet, inputClass } from "../ui";
 
-const EditTodo = ({ todo, todos, mutate, setEditingTodoId }) => {
+// noRepeat: shared lists have no repeating tasks.
+const EditTodo = ({ todo, todos, mutate, setEditingTodoId, noRepeat = false }) => {
   const [description, setDescription] = useState(todo.description);
   const [dueDate, setDueDate] = useState(todo.due_date ? todo.due_date.split("T")[0] : "");
   const [priority, setPriority] = useState(todo.priority || "Low");
@@ -104,7 +105,7 @@ const EditTodo = ({ todo, todos, mutate, setEditingTodoId }) => {
               <option value="High">High</option>
             </select>
           </label>
-          <label className={field}>
+          <label className={`${field} ${noRepeat ? "hidden" : ""}`}>
             Repeat
             <select
               className={`${inputClass} mt-1 disabled:opacity-50`}
