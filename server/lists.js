@@ -1,6 +1,7 @@
 // Shared lists: a list has an owner and members who are editors or viewers. People who are not in a
 // list get 404, so they cannot learn which lists exist; a viewer who tries to change one gets 403.
 const express = require("express");
+const { mergeEdit } = require("./merge");
 const {
   validateTodo,
   validateListName,
@@ -251,30 +252,53 @@ function listsRouter({ pool, authenticate, fail, serverError }) {
       if (!access) return;
       const todoId = parseId(req.params.todoId);
       if (!todoId) return fail(res, 400, "Invalid todo id");
-      const { error, value } = validateTodo(req.body);
+      const { error, value: sent } = validateTodo(req.body);
       if (error) return fail(res, 400, error);
-      if (value.recurrence)
+      if (sent.recurrence)
         return fail(res, 400, "Repeating todos are not available in shared lists");
-      const result = await pool.query(
-        `WITH updated AS (
-           UPDATE todo SET description = $1, due_date = $2, priority = $3, category = $4, completed = $5
-            WHERE todo_id = $6 AND list_id = $7 AND parent_id IS NULL
-            RETURNING *)
-         SELECT t.todo_id, t.description, to_char(t.due_date, 'YYYY-MM-DD') AS due_date,
-                t.priority, t.category, t.completed, u.username AS created_by
-           FROM updated t JOIN users u ON u.user_id = t.user_id`,
-        [
-          value.description,
-          value.due_date,
-          value.priority,
-          value.category,
-          value.completed,
-          todoId,
-          access.listId,
-        ]
-      );
-      if (result.rows.length === 0) return fail(res, 404, "Todo not found");
-      res.json(result.rows[0]);
+      // Optional: what the edit started from, so two people changing different fields both keep theirs.
+      const base = req.body.base === undefined ? null : validateTodo(req.body.base);
+      if (base && base.error) return fail(res, 400, `base: ${base.error}`);
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const before = await client.query(
+          `SELECT description, to_char(due_date, 'YYYY-MM-DD') AS due_date, priority, category,
+                  completed, recurrence
+             FROM todo WHERE todo_id = $1 AND list_id = $2 AND parent_id IS NULL FOR UPDATE`,
+          [todoId, access.listId]
+        );
+        if (before.rows.length === 0) {
+          await client.query("ROLLBACK");
+          return fail(res, 404, "Todo not found");
+        }
+        const { merged: value, replaced } = base
+          ? mergeEdit({ current: before.rows[0], base: base.value, sent })
+          : { merged: sent, replaced: {} };
+        const result = await client.query(
+          `WITH updated AS (
+             UPDATE todo SET description = $1, due_date = $2, priority = $3, category = $4, completed = $5
+              WHERE todo_id = $6
+              RETURNING *)
+           SELECT ${TODO_COLUMNS}
+             FROM updated t JOIN users u ON u.user_id = t.user_id`,
+          [
+            value.description,
+            value.due_date,
+            value.priority,
+            value.category,
+            value.completed,
+            todoId,
+          ]
+        );
+        await client.query("COMMIT");
+        res.json({ ...result.rows[0], ...(Object.keys(replaced).length > 0 && { replaced }) });
+      } catch (err) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
     })
   );
 
