@@ -291,6 +291,14 @@
           },
           "created_by": {
             "type": "string"
+          },
+          "assigned_to": {
+            "type": "integer",
+            "nullable": true
+          },
+          "assignee": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -1527,6 +1535,66 @@
         "responses": {
           "201": {
             "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListTodo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "You do not have the role this needs"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/lists/{id}/todos/{todoId}/assignee": {
+      "put": {
+        "tags": ["Shared lists"],
+        "summary": "Assign a todo to the owner or a member, or to nobody (editor or owner)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ListId"
+          },
+          {
+            "$ref": "#/components/parameters/ListTodoId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["userId"],
+                "properties": {
+                  "userId": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The todo; a change sends one push to the new person",
             "content": {
               "application/json": {
                 "schema": {

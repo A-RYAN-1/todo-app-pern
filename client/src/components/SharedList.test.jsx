@@ -103,3 +103,16 @@ test("an editor changes a task: the request carries what the edit started from",
   expect(body.priority).toBe("High");
   expect(body.base.priority).toBe("Low");
 });
+
+test("an editor assigns a task to a member from its card", async () => {
+  globalThis.fetch.mockImplementation((url, options = {}) =>
+    options.method === "PUT" ? json({ todo_id: 5 }) : json(detail("editor"))
+  );
+  show();
+  await userEvent.selectOptions(await screen.findByLabelText("Assign take out the bins"), "sam");
+  await waitFor(() => {
+    const put = globalThis.fetch.mock.calls.find(([, o]) => o && o.method === "PUT");
+    expect(put[0]).toMatch(/\/lists\/7\/todos\/5\/assignee$/);
+    expect(JSON.parse(put[1].body)).toEqual({ userId: 1 });
+  });
+});

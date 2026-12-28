@@ -2,6 +2,7 @@
 // list get 404, so they cannot learn which lists exist; a viewer who tries to change one gets 403.
 const express = require("express");
 const { mergeEdit } = require("./merge");
+const { notify } = require("./push");
 const {
   validateTodo,
   validateListName,
@@ -13,9 +14,10 @@ const {
 } = require("./validation");
 
 const TODO_COLUMNS = `t.todo_id, t.description, to_char(t.due_date, 'YYYY-MM-DD') AS due_date,
-                      t.priority, t.category, t.completed, u.username AS created_by`;
+                      t.priority, t.category, t.completed, u.username AS created_by, t.assigned_to,
+                      (SELECT username FROM users WHERE user_id = t.assigned_to) AS assignee`;
 
-function listsRouter({ pool, authenticate, fail, serverError }) {
+function listsRouter({ pool, authenticate, fail, serverError, sender, logger }) {
   const router = express.Router();
   router.use("/lists", authenticate);
 
@@ -204,8 +206,14 @@ function listsRouter({ pool, authenticate, fail, serverError }) {
       if (access.role !== "owner" && memberId !== req.user.id) {
         return fail(res, 403, "You cannot manage this list");
       }
+      // Removal also clears what was assigned to them, in the same statement.
       const result = await pool.query(
-        "DELETE FROM todo_list_member WHERE list_id = $1 AND user_id = $2 RETURNING user_id",
+        `WITH gone AS (
+           DELETE FROM todo_list_member WHERE list_id = $1 AND user_id = $2 RETURNING user_id),
+         cleared AS (
+           UPDATE todo SET assigned_to = NULL
+            WHERE list_id = $1 AND assigned_to IN (SELECT user_id FROM gone))
+         SELECT user_id FROM gone`,
         [access.listId, memberId]
       );
       if (result.rows.length === 0) return fail(res, 404, "Member not found");
@@ -299,6 +307,46 @@ function listsRouter({ pool, authenticate, fail, serverError }) {
       } finally {
         client.release();
       }
+    })
+  );
+
+  // Who does it: the owner or a member of the list, or nobody (null). A real change sends one push.
+  router.put(
+    "/lists/:id/todos/:todoId/assignee",
+    guard("assign todo failed", async (req, res) => {
+      const access = await need(req, res, "editor");
+      if (!access) return;
+      const todoId = parseId(req.params.todoId);
+      if (!todoId) return fail(res, 400, "Invalid todo id");
+      const userId = req.body?.userId === null ? null : parseId(req.body?.userId);
+      if (userId === null && req.body?.userId !== null) return fail(res, 400, "Invalid user id");
+      if (userId && !(await roleOf(access.listId, userId))) {
+        return fail(res, 400, "That person is not in this list");
+      }
+      const changed = await pool.query(
+        `UPDATE todo SET assigned_to = $1
+          WHERE todo_id = $2 AND list_id = $3 AND assigned_to IS DISTINCT FROM $1
+          RETURNING description`,
+        [userId, todoId, access.listId]
+      );
+      const found = await pool.query(
+        `SELECT ${TODO_COLUMNS}, l.name AS list_name
+           FROM todo t JOIN users u ON u.user_id = t.user_id
+           JOIN todo_list l ON l.list_id = t.list_id
+          WHERE t.todo_id = $1 AND t.list_id = $2`,
+        [todoId, access.listId]
+      );
+      if (found.rows.length === 0) return fail(res, 404, "Todo not found");
+      const { list_name, ...todo } = found.rows[0];
+      if (changed.rows.length > 0 && userId && userId !== req.user.id) {
+        await notify({ pool, sender, logger }, userId, {
+          title: `Assigned to you in ${list_name}`,
+          body: todo.description,
+          taskId: todoId,
+          listId: access.listId,
+        });
+      }
+      res.json(todo);
     })
   );
 
