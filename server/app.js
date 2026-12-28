@@ -518,7 +518,7 @@ function createApp({
     }
   });
 
-  app.use(listsRouter({ pool, authenticate, fail, serverError }));
+  app.use(listsRouter({ pool, authenticate, fail, serverError, sender, logger }));
 
   app.use(pushRouter({ pool, authenticate, fail, serverError, sender, cronSecret, logger }));
 

@@ -227,7 +227,30 @@ const SharedList = ({ listId, onChanged, onGone }) => {
                   <Chip tone={PRIORITY_TONE[todo.priority]}>{todo.priority}</Chip>
                   {todo.category && <Chip>{todo.category}</Chip>}
                   <Chip>by {todo.created_by}</Chip>
+                  {!editable && todo.assignee && <Chip>for {todo.assignee}</Chip>}
                 </div>
+                {editable && (
+                  <select
+                    className="mt-1.5 min-h-11 max-w-full rounded-xl border border-line bg-surface px-2 text-sm"
+                    value={todo.assigned_to ?? ""}
+                    aria-label={`Assign ${todo.description}`}
+                    onChange={(e) =>
+                      act(() =>
+                        call(`${base}/todos/${todo.todo_id}/assignee`, {
+                          method: "PUT",
+                          body: { userId: Number(e.target.value) || null },
+                        })
+                      )
+                    }
+                  >
+                    <option value="">Unassigned</option>
+                    {detail.members.map((m) => (
+                      <option key={m.user_id} value={m.user_id}>
+                        {m.user_id === detail.you ? "Me" : m.username}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               {editable && (
                 <IconButton

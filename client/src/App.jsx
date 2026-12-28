@@ -5,7 +5,7 @@ import Reminders from "./components/Reminders";
 import Login from "./components/Login";
 import { AccountSheet, BottomBar, ListNav, TopBar } from "./components/Shell";
 import { call, localDate } from "./api";
-import { inView, sharedIdOf, viewTitle } from "./lists";
+import { inView, sharedIdOf, viewTitle, sharedView } from "./lists";
 import SharedList, { NewListSheet } from "./components/SharedList";
 import SyncStatus from "./components/SyncStatus";
 import { USER_KEY, clearStore, signedInUser } from "./sync";
@@ -46,7 +46,11 @@ const Home = ({ user, onSignOut }) => {
   const [lists, setLists] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("All");
-  const [view, setView] = useState("all");
+  // A push about a shared list opens it: "/?list=7" when the app was closed.
+  const [view, setView] = useState(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("list"));
+    return id ? sharedView(id) : "all";
+  });
   const [sheet, setSheet] = useState(null);
   const [notice, setNotice] = useState("");
   const [theme, setTheme] = useState(getTheme);
@@ -62,6 +66,7 @@ const Home = ({ user, onSignOut }) => {
   useEffect(() => {
     if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
     const onMessage = (event) => {
+      if (event.data?.openList) return setView(sharedView(event.data.openList));
       if (!event.data?.openTask) return;
       setView("all");
       setSearchTerm("");

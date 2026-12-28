@@ -11,7 +11,9 @@ process.env.DATABASE_URL =
 const { createApp } = require("../app");
 const pool = require("../connect_server_and_database");
 
-const app = createApp({ authLimit: 1000 });
+const sent = [];
+const sender = { publicKey: "public-key", send: async (_, payload) => sent.push(payload) };
+const app = createApp({ authLimit: 1000, sender });
 const suffix = Date.now().toString(36);
 const names = {
   owner: `own_${suffix}`,
@@ -396,4 +398,48 @@ test("two people editing different fields of one task both keep their change", a
   assert.equal(second.body.replaced, undefined);
   const third = await put("editor", { priority: "Medium" });
   assert.equal(third.body.replaced.priority, "High");
+});
+
+test("assigning: editors assign members only, one push per change, removal clears it", async () => {
+  const listId = await newList("Chores");
+  await share(listId, "editor", "editor").expect(201);
+  await share(listId, "viewer", "viewer").expect(201);
+  await request(app)
+    .post("/push/subscriptions")
+    .set(as("viewer"))
+    .send({
+      endpoint: `https://fcm.googleapis.com/fcm/send/assign-${suffix}`,
+      keys: { p256dh: "p".repeat(80), auth: "a".repeat(22) },
+      timeZone: "UTC",
+    })
+    .expect(201);
+  const todo = await request(app)
+    .post(`/lists/${listId}/todos`)
+    .set(as("owner"))
+    .send({ description: "bins" })
+    .expect(201);
+  const assign = (who, userId) =>
+    request(app)
+      .put(`/lists/${listId}/todos/${todo.body.todo_id}/assignee`)
+      .set(as(who))
+      .send({ userId });
+
+  await assign("viewer", ids.viewer).expect(403);
+  await assign("other", ids.viewer).expect(404);
+  await assign("editor", ids.other).expect(400);
+  await assign("editor", "x").expect(400);
+  sent.length = 0;
+  const done = await assign("editor", ids.viewer).expect(200);
+  assert.equal(done.body.assignee, names.viewer);
+  await assign("owner", ids.viewer).expect(200);
+  assert.deepEqual(sent, [
+    { title: "Assigned to you in Chores", body: "bins", taskId: todo.body.todo_id, listId },
+  ]);
+  await assign("editor", ids.editor).expect(200); // yourself: no push
+  assert.equal(sent.length, 1);
+
+  await assign("owner", ids.viewer).expect(200);
+  await request(app).delete(`/lists/${listId}/members/${ids.viewer}`).set(as("owner")).expect(200);
+  const after = await request(app).get(`/lists/${listId}`).set(as("owner")).expect(200);
+  assert.equal(after.body.todos[0].assigned_to, null);
 });

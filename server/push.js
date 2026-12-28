@@ -54,6 +54,34 @@ const sameSecret = (given, expected) => {
   return crypto.timingSafeEqual(digest(given), digest(expected));
 };
 
+// One message to every device of one person, sent now. A failure never fails the request behind it.
+async function notify({ pool, sender, logger }, userId, payload) {
+  if (!sender) return;
+  try {
+    const devices = await pool.query(
+      "SELECT subscription_id, endpoint, p256dh, auth FROM push_subscription WHERE user_id = $1",
+      [userId]
+    );
+    await Promise.all(
+      devices.rows.map(async (d) => {
+        try {
+          await sender.send(
+            { endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } },
+            payload
+          );
+        } catch (err) {
+          if (err.statusCode !== 404 && err.statusCode !== 410) throw err;
+          await pool.query("DELETE FROM push_subscription WHERE subscription_id = $1", [
+            d.subscription_id,
+          ]);
+        }
+      })
+    );
+  } catch (err) {
+    logger.warn("push failed", { status: err.statusCode, error: err.message });
+  }
+}
+
 function pushRouter({ pool, authenticate, fail, serverError, sender, cronSecret, logger }) {
   const router = express.Router();
   const off = (res) => fail(res, 503, "Reminders on this device are not available");
@@ -169,4 +197,4 @@ function pushRouter({ pool, authenticate, fail, serverError, sender, cronSecret,
   return router;
 }
 
-module.exports = { pushRouter, createSender, validateSubscription };
+module.exports = { pushRouter, createSender, validateSubscription, notify };

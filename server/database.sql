@@ -71,3 +71,6 @@ CREATE TABLE IF NOT EXISTS push_sent (
     day DATE NOT NULL,
     PRIMARY KEY (subscription_id, todo_id, day)
 );
+
+-- Added with assignment in shared lists. Safe to run again.
+ALTER TABLE todo ADD COLUMN IF NOT EXISTS assigned_to INTEGER REFERENCES users(user_id) ON DELETE SET NULL;

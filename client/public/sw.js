@@ -45,13 +45,13 @@ self.addEventListener("fetch", (event) => {
 
 // Reminders sent by the API (server/push.js).
 self.addEventListener("push", (event) => {
-  const { title, body, taskId } = event.data.json();
+  const { title, body, taskId, listId } = event.data.json();
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       tag: `task-${taskId}`,
       icon: "/favicon.ico",
-      data: { taskId },
+      data: { taskId, listId },
     })
   );
 });
@@ -59,11 +59,14 @@ self.addEventListener("push", (event) => {
 // Opens the task in the tab that is already there, or in a new one.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const { taskId } = event.notification.data;
+  const { taskId, listId } = event.notification.data;
+  // A shared task opens its list; a personal one opens the task itself.
   event.waitUntil(
     self.clients.matchAll({ type: "window" }).then((tabs) => {
-      if (tabs.length === 0) return self.clients.openWindow(`/?task=${taskId}`);
-      tabs[0].postMessage({ openTask: taskId });
+      if (tabs.length === 0) {
+        return self.clients.openWindow(listId ? `/?list=${listId}` : `/?task=${taskId}`);
+      }
+      tabs[0].postMessage(listId ? { openList: listId } : { openTask: taskId });
       return tabs[0].focus();
     })
   );
