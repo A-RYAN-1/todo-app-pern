@@ -41,7 +41,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-26 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks, your own order, shared lists and offline use</sub></p>
+<p align="center"><sub>Last updated: 2026-12-28 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks, your own order, shared lists with assignees and offline use</sub></p>
 
 ---
 
@@ -97,7 +97,7 @@ Things to try in the first two minutes:
     <td colspan="2"><img src="docs/images/fill-form.png" alt="The add form after typing one sentence and pressing Fill form: description, due date, priority and category are filled in, with a note that the AI helper filled them and that nothing is saved until Add"><p align="center"><sub>Fill form: one sentence fills the fields, nothing is saved until Add (<a href="#features">features</a>, <a href="server/eval/README.md">evaluation</a>)</sub></p></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/shared-list.png" alt="A shared list called Offsite planning in the sidebar under Shared, opened as an invited editor: a task with its priority, category and author, edit and delete buttons, and a People button"><p align="center"><sub>A shared list as an invited editor sees it: each card can be edited and says who added it (<a href="#features">features</a>)</sub></p></td>
+    <td colspan="2"><img src="docs/images/shared-list.png" alt="A shared list called Offsite planning in the sidebar under Shared, opened as an invited editor: two tasks with their priority, author and an assignee picker, edit and delete buttons, and a People button"><p align="center"><sub>A shared list as an invited editor sees it: each card says who added it and who does it (<a href="#features">features</a>)</sub></p></td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/offline.png" alt="The list opened without a network: a banner says you are offline and how many changes are saved on this device, above the add form and the saved tasks"><p align="center"><sub>Offline: the saved list, with a change waiting to be sent (<a href="#features">features</a>)</sub></p></td>
@@ -110,14 +110,14 @@ Things to try in the first two minutes:
   </tr>
 </table>
 
-<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The shared list was taken on 2026-12-26 the same way, signed in as a second demo account with edit access; the list was deleted straight after. The offline picture was taken on 2026-12-24 with the network switched off; its waiting task was never sent. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet. The reminders picture was taken on 2026-12-25; reminders were turned off again straight after.</sub>
+<sub>Screenshots taken from the live site with the demo account on 2026-12-07 at 1440 px, light theme (sign-in, list, filter, edit sheet and Fill form). Nothing was saved to take them. The shared list was taken on 2026-12-28 the same way, signed in as a second demo account with edit access; the list was deleted straight after. The offline picture was taken on 2026-12-24 with the network switched off; its waiting task was never sent. The earlier screenshots of reminders with a repeat and of subtasks showed the old layout and were removed: the demo account has no subtasks or repeating tasks, so they are not retaken yet. The reminders picture was taken on 2026-12-25; reminders were turned off again straight after.</sub>
 
 ## Features
 
 - **A new layout (2026-12-07)**: a top bar with search and account menu, a sidebar of smart lists (All, Today, Upcoming, Overdue, Completed) and your categories with counts, a bottom bar on phones, light and dark themes, an edit sheet, and empty and error states. A reload keeps you signed in. Import, export and log out are in the account menu.
 
 - **Accounts**: register and log in; passwords are hashed with bcrypt; a login is a signed token that expires (7 days by default).
-- **Shared lists (2026-12-08)**: make a list, invite another account by username as an editor (can add, tick and delete tasks) or a viewer (read only), change a role or remove someone at any time. A person who was not invited gets 404 and cannot tell the list exists; a viewer who writes gets 403; removing someone cuts access at once. Only the owner invites, removes and deletes; anyone else can leave. Every card shows who added it. Shared lists are flat: no subtasks, repeats or reordering. An editor can change a task's text, date, priority and category; the open list refreshes every 5 seconds, and two people changing different fields both keep theirs.
+- **Shared lists (2026-12-08)**: make a list, invite another account by username as an editor (can add, tick and delete tasks) or a viewer (read only), change a role or remove someone at any time. A person who was not invited gets 404 and cannot tell the list exists; a viewer who writes gets 403; removing someone cuts access at once. Only the owner invites, removes and deletes; anyone else can leave. Every card shows who added it. Shared lists are flat: no subtasks, repeats or reordering. An owner or editor can assign a task to anyone in the list; that person gets one push on the devices where they turned reminders on, and removing someone clears their assignments. An editor can change a task's text, date, priority and category; the open list refreshes every 5 seconds, and two people changing different fields both keep theirs.
 - **Offline use (2026-12-24)**: the app opens without a network and shows your last saved list. You can add, edit, tick and delete tasks; each waits on the device, marked "Not sent yet", over reloads too, and is sent in order when the connection is back. A task added offline lands once even when the first answer was lost. If you edited an old copy, only the fields you changed are written; when you and another device changed the same field, the later one wins and a note shows what it replaced. Logging out removes the saved data from the device, after a warning if something was not sent.
 - **Private lists**: every query is scoped to the logged-in user; another user's todo id returns 404, not their data.
 - **Tasks**: description, due date, priority, category and a done flag; create, edit, tick, delete.
@@ -252,6 +252,7 @@ Every route except `/health`, `/register` and `/login` needs the token from `/lo
 | `DELETE /lists/:id/members/:userId` | Remove a member (owner only), or leave the list yourself | 200 `{removed}` | 401, 403, 404 |
 | `POST /lists/:id/todos` | Add a todo to the list (editor or owner): `description`, optional `due_date`, `priority`, `category` | 201 todo | 400, 401, 403, 404 |
 | `PUT /lists/:id/todos/:todoId` | Change or tick a list todo (editor or owner) | 200 todo | 400, 401, 403, 404 |
+| `PUT /lists/:id/todos/:todoId/assignee` | `{ userId }` (or `null`): assign a list todo to the owner or a member (editor or owner) | 200 todo | 400, 401, 403, 404 |
 | `DELETE /lists/:id/todos/:todoId` | Delete a list todo (editor or owner) | 200 `{deleted}` | 401, 403, 404 |
 | `GET /export` | Your todos without ids (top-level only; subtasks are not exported) | 200 list | 401 |
 | `POST /import` | `{ "todos": [...] }`, 1 to 500 items, all or nothing | 201 `{imported}` | 400, 401 |
@@ -387,7 +388,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): Render's free service s
 - Offline use was checked on the live site on 2026-12-24 in desktop Chrome with the demo account: open without a network, add once, conflict note, axe 0 violations at 390 and 1440 px. Not checked: Safari, Firefox or a real phone. It covers your own tasks. Subtasks, ordering, shared lists, turning reminders on or off, Fill form, import and export need a connection. The first visit and sign-in need one too. If the login expired while you were offline, the changes wait on the device until you sign in again. Without storage (some private windows) unsent changes last only until the tab closes.
 - The order is last write wins: two tabs that reorder at the same time end with whichever request arrived last.
 - Subtasks and ordering were checked on the live site with the demo account on 2026-11-23 (add, tick, 1/3 badge, move up, drag, order kept after a new login); the test data was removed afterwards. Not checked: a phone, a slow connection, or two people using one account.
-- Shared lists: invite is by username because accounts have no email, so the owner must know it exactly. Shared todos have no subtasks, repeats or order, and they are not in the export, the reminders or the smart lists. Two people changing the same field of one task end with whichever request arrived last, and that person is told what they replaced. Others' changes appear by polling every 5 seconds, not pushed. Checked on the live API on 2026-12-08 with two accounts (read as a non-member 404, viewer write 403, promote, editor add 201, revoke then 404, delete); the lists were removed afterwards. Not checked live: more than two people, a phone, a slow connection.
+- Shared lists: invite is by username because accounts have no email, so the owner must know it exactly. Shared todos have no subtasks, repeats or order, and they are not in the export, the reminders or the smart lists. Two people changing the same field of one task end with whichever request arrived last, and that person is told what they replaced. Others' changes appear by polling every 5 seconds, not pushed. The assignment push is tested against a stand-in push service, not yet seen on a real device. Assigning was checked on the live site on 2026-12-28 with two accounts. Checked on the live API on 2026-12-08 with two accounts (read as a non-member 404, viewer write 403, promote, editor add 201, revoke then 404, delete); the lists were removed afterwards. Not checked live: more than two people, a phone, a slow connection.
 - Categories cannot be renamed or deleted in one step; a category disappears from the list when no task uses it, and renaming means editing each task.
 - Lighthouse was run on the login page only. axe on the logged-in list at 390 and 1440 px found 0 violations on 2026-12-07; the dark theme and the edit sheet were checked in a mocked-API run, not on the live site. Swipe actions and touch drag are not built or checked.
 - Fill from one sentence: on a fixed set of 85 hand-labelled sentences (today fixed to Monday 2026-11-09), the model with prompt `nl-task-v2` got description, due date and priority all right in 94.1% of them, and the rule parser 95.3%; the rule parser was written with those sentences in view, so that tie flatters it. On 25 differently worded sentences written afterwards and run once without tuning, the model got 84% and the rules 68% (a small sample). The prompt was tuned on 64 of the 85; the other 21 were held back (model 100%, but the prompt moved little between versions). Category is reported apart (model 63.5%, rules 80%) because the labels are partly a matter of taste. "next friday" on a Monday means the Friday of the same week by this project's rule. Measured 2026-11-09 on `gemini-3.5-flash-lite`; the quota is in memory, so it resets when the API restarts.
@@ -405,6 +406,7 @@ Free-tier limits a visitor notices (checked 2026-10-17): Render's free service s
 - [x] Shared lists with viewer and editor roles (2026-12-08)
 - [x] Offline use with sync (2026-12-24)
 - [x] Web push reminders (2026-12-25)
+- [x] Assign a shared task to a member (2026-12-28)
 
 ## Credits
 
