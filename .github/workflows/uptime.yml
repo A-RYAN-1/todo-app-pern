@@ -12,7 +12,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: API health (allows a cold start)
-        run: curl --fail --silent --show-error --max-time 90 --retry 2 --retry-delay 20 https://todo-app-pern-api.onrender.com/health
+      # Render sometimes answers 429 instead of waking a sleeping service, for a few minutes.
+      - name: API health (allows a cold start and a refused wake-up)
+        run: curl --fail --silent --show-error --max-time 90 --retry 8 --retry-delay 60 https://todo-app-pern-api.onrender.com/health
       - name: Client is served
         run: curl --fail --silent --show-error --max-time 30 --output /dev/null https://todo-app-pern-gamma.vercel.app
