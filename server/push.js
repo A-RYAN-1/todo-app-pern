@@ -2,6 +2,7 @@
 const crypto = require("crypto");
 const express = require("express");
 const webpush = require("web-push");
+const { actionTokens, readToken, applyAction } = require("./pushActions");
 
 const MAX_DEVICES = 10;
 // Local hour from which a day's reminders go out, so nobody is woken at midnight.
@@ -82,7 +83,8 @@ async function notify({ pool, sender, logger }, userId, payload) {
   }
 }
 
-function pushRouter({ pool, authenticate, fail, serverError, sender, cronSecret, logger }) {
+function pushRouter(deps) {
+  const { pool, authenticate, fail, serverError, sender, cronSecret, logger, secret } = deps;
   const router = express.Router();
   const off = (res) => fail(res, 503, "Reminders on this device are not available");
 
@@ -127,6 +129,20 @@ function pushRouter({ pool, authenticate, fail, serverError, sender, cronSecret,
     }
   });
 
+  // A button on a reminder. No session: the signed token says who, which task and what to do.
+  router.post("/push/act", async (req, res) => {
+    const claims = readToken(secret, req.body?.token);
+    if (!claims) return fail(res, 401, "This reminder is no longer valid");
+    try {
+      if (!(await applyAction(pool, claims))) {
+        return fail(res, 409, "This reminder was already used");
+      }
+      res.json({ done: claims.a });
+    } catch (err) {
+      return serverError(req, res, err, "push action failed");
+    }
+  });
+
   // Called by the scheduler. One push per task, device and day; safe to call any number of times.
   router.post("/push/run", async (req, res) => {
     if (!sender || !cronSecret) return off(res);
@@ -137,6 +153,7 @@ function pushRouter({ pool, authenticate, fail, serverError, sender, cronSecret,
       const due = await pool.query(
         `SELECT * FROM (
            SELECT s.subscription_id, s.endpoint, s.p256dh, s.auth, t.todo_id, t.description,
+                  s.user_id, s.time_zone,
                   to_char(local.day, 'YYYY-MM-DD') AS day, t.due_date < local.day AS overdue,
                   row_number() OVER (PARTITION BY s.subscription_id ORDER BY t.due_date DESC, t.todo_id) AS n
              FROM push_subscription s
@@ -168,6 +185,11 @@ function pushRouter({ pool, authenticate, fail, serverError, sender, cronSecret,
               title: row.overdue ? "Overdue task" : "Due today",
               body: row.description,
               taskId: row.todo_id,
+              actions: actionTokens(secret, {
+                userId: row.user_id,
+                taskId: row.todo_id,
+                timeZone: row.time_zone,
+              }),
             }
           );
           done.sent += 1;

@@ -74,3 +74,9 @@ CREATE TABLE IF NOT EXISTS push_sent (
 
 -- Added with assignment in shared lists. Safe to run again.
 ALTER TABLE todo ADD COLUMN IF NOT EXISTS assigned_to INTEGER REFERENCES users(user_id) ON DELETE SET NULL;
+
+-- Added with the buttons on reminders. One row per reminder acted on. Safe to run again.
+CREATE TABLE IF NOT EXISTS push_action_used (
+    nonce TEXT PRIMARY KEY,
+    used_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

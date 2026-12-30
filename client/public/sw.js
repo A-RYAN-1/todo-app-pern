@@ -43,23 +43,54 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(caches.match(request).then((kept) => kept || fetch(request)));
 });
 
-// Reminders sent by the API (server/push.js).
+// Reminders sent by the API (server/push.js). Where the API lives comes in this file's address.
+const API = new URL(self.location.href).searchParams.get("api");
 self.addEventListener("push", (event) => {
-  const { title, body, taskId, listId } = event.data.json();
+  const { title, body, taskId, listId, actions } = event.data.json();
+  const buttons = actions && API;
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       tag: `task-${taskId}`,
       icon: "/favicon.ico",
-      data: { taskId, listId },
+      data: { taskId, listId, tokens: actions },
+      // Browsers without buttons ignore these, and a tap still opens the task.
+      actions: buttons
+        ? [
+            { action: "done", title: "Done" },
+            { action: "tomorrow", title: "Tomorrow" },
+          ]
+        : [],
     })
   );
 });
 
+// Does a reminder's button with the app closed, and says so only when it did not work.
+async function act(token) {
+  try {
+    const response = await fetch(`${API}/push/act`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    if (!response.ok) throw new Error(String(response.status));
+  } catch {
+    await self.registration.showNotification("That did not work", {
+      body: "Open the app to change the task.",
+      icon: "/favicon.ico",
+      data: {},
+    });
+  }
+}
+
 // Opens the task in the tab that is already there, or in a new one.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const { taskId, listId } = event.notification.data;
+  const { taskId, listId, tokens } = event.notification.data;
+  if (event.action && tokens?.[event.action]) {
+    event.waitUntil(act(tokens[event.action]));
+    return;
+  }
   // A shared task opens its list; a personal one opens the task itself.
   event.waitUntil(
     self.clients.matchAll({ type: "window" }).then((tabs) => {
