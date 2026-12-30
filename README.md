@@ -41,7 +41,7 @@
   </a>
 </p>
 
-<p align="center"><sub>Last updated: 2026-12-28 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks, your own order, shared lists with assignees and offline use</sub></p>
+<p align="center"><sub>Last updated: 2026-12-30 &middot; Live on free tiers (Vercel, Render, Neon), Fill form (AI helper with a rules fallback), repeating tasks, reminders, subtasks, your own order, shared lists with assignees and offline use</sub></p>
 
 ---
 
@@ -127,6 +127,9 @@ Things to try in the first two minutes:
 - **Subtasks**: a todo can have up to 50 subtasks, each with its own done box; the todo shows how many are done (`1/3 subtasks`) and the API returns the same count as `progress`. A subtask cannot have subtasks of its own. Deleting a todo deletes its subtasks in the same statement.
 - **Your own order**: put the todos in the order you want with the up and down buttons or by dragging a card onto another. The order is stored per user, so it is the same after you log in again; new todos go to the end. Ordering is switched off while a search or filter narrows the list, so a move is never ambiguous.
 - **Repeating tasks**: give a task a due date and choose daily, weekly or monthly. Ticking it done creates the next one, due one step after the date it was due (not the day you ticked it), so a weekly task ticked late does not drift. Untick and tick again and no second copy appears. A monthly task keeps its day of the month and clamps to a shorter month (31 Jan becomes 28 Feb).
+- **Done or Tomorrow from the notification**: where the browser shows buttons on a notification, a reminder can be
+  ticked off or moved to tomorrow with the site closed. Each button carries a signed token that works once and
+  expires after 48 hours. Not yet tried on a real device.
 - **Reminders**: a panel at the top lists what is overdue, due today and due tomorrow, worked out by the server from your own date. Turn on reminders for a phone or laptop (asked only when you press the button) and due and overdue tasks arrive as notifications with the site closed: from 8 in the morning your time, once a day per task, overdue ones for a week, at most five at a time. A click opens the task. Logging out turns them off for that device. Overdue tasks also get a red outline and tasks due within a day a badge.
 - **Export and import**: your todos as JSON; import is validated item by item and applied in one transaction.
 - **API docs**: an OpenAPI 3 spec at `/openapi.json` and Swagger UI at `/docs`, served by the API itself with no external scripts. A test fails when a route is added or removed without the spec changing.
