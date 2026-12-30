@@ -54,7 +54,7 @@ test("every served route is documented and every documented route is served", ()
 });
 
 test("every protected route declares the bearer scheme and a 401", () => {
-  const open = new Set(["/health", "/register", "/login"]);
+  const open = new Set(["/health", "/register", "/login", "/push/act"]); // the last takes a signed token;
   for (const [path, item] of Object.entries(spec.paths)) {
     for (const [method, operation] of Object.entries(item)) {
       if (open.has(path)) continue;

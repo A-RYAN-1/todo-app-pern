@@ -23,7 +23,7 @@ const { docsRouter } = require("./docs");
 const { listsRouter } = require("./lists");
 const { pushRouter, createSender } = require("./push");
 const { parseText } = require("./nlparse");
-const { nextDueDate } = require("./recurrence");
+const { spawnNext } = require("./spawn");
 const { mergeEdit } = require("./merge");
 const { createGemini } = require("./nlparse/gemini");
 const { createQuota } = require("./nlparse/quota");
@@ -358,26 +358,7 @@ function createApp({
       // Ticking a repeating todo done creates the next one, unless an identical
       // open one already exists (untick and tick again must not pile them up).
       if (value.recurrence && value.completed && !current.completed) {
-        const nextDue = nextDueDate(value.due_date, value.recurrence);
-        const created = await client.query(
-          `INSERT INTO todo (user_id, description, due_date, priority, category, completed, recurrence, position)
-           SELECT $1::int, $2::varchar, $3::date, $4::varchar, $5::varchar, FALSE, $6::varchar,
-                  (SELECT COALESCE(MAX(position), 0) + 1 FROM todo WHERE user_id = $1 AND parent_id IS NULL AND list_id IS NULL)
-            WHERE NOT EXISTS (
-              SELECT 1 FROM todo
-               WHERE user_id = $1 AND list_id IS NULL AND description = $2 AND due_date = $3
-                 AND recurrence = $6 AND completed = FALSE)
-           RETURNING *`,
-          [
-            req.user.id,
-            value.description,
-            nextDue,
-            value.priority,
-            value.category,
-            value.recurrence,
-          ]
-        );
-        next = created.rows[0] || null;
+        next = await spawnNext(client, req.user.id, value);
       }
       await client.query("COMMIT");
       res.json({
@@ -520,7 +501,18 @@ function createApp({
 
   app.use(listsRouter({ pool, authenticate, fail, serverError, sender, logger }));
 
-  app.use(pushRouter({ pool, authenticate, fail, serverError, sender, cronSecret, logger }));
+  app.use(
+    pushRouter({
+      pool,
+      authenticate,
+      fail,
+      serverError,
+      sender,
+      cronSecret,
+      logger,
+      secret: JWT_SECRET,
+    })
+  );
 
   app.use(docsRouter());
 

@@ -10,6 +10,7 @@ process.env.DATABASE_URL =
 const { createApp } = require("../app");
 const pool = require("../connect_server_and_database");
 const { validateSubscription } = require("../push");
+const { actionTokens } = require("../pushActions");
 
 const sent = [];
 let answer = null;
@@ -120,4 +121,41 @@ test("turning it off removes only the caller's own device", async () => {
   await as(request(app).delete("/push/subscriptions")).send({ endpoint }).expect(200);
   const left = await pool.query("SELECT 1 FROM push_subscription WHERE endpoint = $1", [endpoint]);
   assert.equal(left.rowCount, 0);
+});
+
+test("a reminder's buttons work without signing in, once", async () => {
+  const user = await pool.query("SELECT user_id FROM users WHERE username = $1", [name]);
+  const id = user.rows[0].user_id;
+  const day = dayIn(subscription.timeZone);
+  const add = async (description, recurrence) =>
+    (
+      await pool.query(
+        `INSERT INTO todo (user_id, description, due_date, priority, category, completed, recurrence, position)
+         VALUES ($1, $2, $3, 'Medium', 'Personal', FALSE, $4, 1) RETURNING todo_id`,
+        [id, description, day, recurrence]
+      )
+    ).rows[0].todo_id;
+  const water = await add("water the plants", "daily");
+  const bill = await add("pay the bill", null);
+  const token = (taskId) =>
+    actionTokens(process.env.JWT_SECRET, { userId: id, taskId, timeZone: subscription.timeZone });
+  const act = (value) => request(app).post("/push/act").send({ token: value });
+
+  const first = token(water);
+  await act(first.done).expect(200);
+  await act(first.done).expect(409);
+  await act(first.tomorrow).expect(409);
+  await act(`${first.done}x`).expect(401);
+  const copies = await pool.query(
+    "SELECT completed FROM todo WHERE user_id = $1 AND description = 'water the plants' ORDER BY todo_id",
+    [id]
+  );
+  assert.deepEqual(
+    copies.rows.map((r) => r.completed),
+    [true, false]
+  );
+
+  await act(token(bill).tomorrow).expect(200);
+  const moved = await pool.query("SELECT due_date FROM todo WHERE todo_id = $1", [bill]);
+  assert.equal(moved.rows[0].due_date, dayIn(subscription.timeZone, 1));
 });

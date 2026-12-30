@@ -19,5 +19,5 @@ root.render(
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   // Without it the app works as before, only not offline.
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
+  navigator.serviceWorker.register(`/sw.js?api=${encodeURIComponent(API_URL)}`).catch(() => {});
 }

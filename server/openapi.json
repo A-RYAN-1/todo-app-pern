@@ -1827,6 +1827,29 @@
         }
       }
     },
+    "/push/act": {
+      "post": {
+        "summary": "Done or Tomorrow from a reminder's button. No session: the signed, single-use token in the body says who and what",
+        "tags": ["reminders"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["token"],
+                "properties": { "token": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Done" },
+          "401": { "description": "Forged or expired token" },
+          "409": { "description": "Already used" }
+        }
+      }
+    },
     "/push/run": {
       "post": {
         "summary": "Send what is due (scheduler only, Authorization: Bearer CRON_SECRET)",
